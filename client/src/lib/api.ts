@@ -43,6 +43,42 @@ export async function checkAuth(): Promise<User | null> {
   }
 }
 
+export async function signup(email: string, password: string, name: string): Promise<User> {
+  const response = await fetch("/api/auth/signup", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ email, password, name }),
+  });
+  
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Failed to sign up");
+  }
+  
+  return await response.json();
+}
+
+export async function login(email: string, password: string): Promise<User> {
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ email, password }),
+  });
+  
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || "Failed to log in");
+  }
+  
+  return await response.json();
+}
+
 export async function logout(): Promise<void> {
   await apiRequest("POST", "/api/logout");
 }

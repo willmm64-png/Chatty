@@ -1,16 +1,18 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Router } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useState, useEffect } from "react";
 import NotFound from "@/pages/not-found";
+import TermsPage from "@/pages/TermsPage";
+import PrivacyPage from "@/pages/PrivacyPage";
 import HomePage from "@/components/HomePage";
 import AuthCard from "@/components/AuthCard";
 import MainLayout from "@/components/MainLayout";
 import { checkAuth, type User } from "./lib/api";
 
-function Router() {
+function AppContent() {
   const [user, setUser] = useState<User | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -23,6 +25,10 @@ function Router() {
     }
     verifyAuth();
   }, []);
+
+  const handleAuthSuccess = (authenticatedUser: User) => {
+    setUser(authenticatedUser);
+  };
 
   const handleGoogleSignIn = () => {
     window.location.href = "/auth/google";
@@ -44,19 +50,26 @@ function Router() {
     );
   }
 
-  if (!user) {
-    return showAuth ? (
-      <AuthCard onGoogleSignIn={handleGoogleSignIn} />
-    ) : (
-      <HomePage onGetStarted={() => setShowAuth(true)} />
-    );
-  }
-
   return (
-    <MainLayout
-      user={user}
-      onLogout={handleLogout}
-    />
+    <Switch>
+      <Route path="/terms">
+        <TermsPage />
+      </Route>
+      <Route path="/privacy">
+        <PrivacyPage />
+      </Route>
+      <Route path="/">
+        {!user ? (
+          showAuth ? (
+            <AuthCard onGoogleSignIn={handleGoogleSignIn} onAuthSuccess={handleAuthSuccess} />
+          ) : (
+            <HomePage onGetStarted={() => setShowAuth(true)} />
+          )
+        ) : (
+          <MainLayout user={user} onLogout={handleLogout} />
+        )}
+      </Route>
+    </Switch>
   );
 }
 
@@ -64,8 +77,10 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Router />
+        <Router>
+          <Toaster />
+          <AppContent />
+        </Router>
       </TooltipProvider>
     </QueryClientProvider>
   );

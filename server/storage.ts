@@ -5,7 +5,9 @@ import { eq, and, or, sql, desc, isNull } from "drizzle-orm";
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   getUserByUniqueCode(code: string): Promise<User | undefined>;
+  createUser(data: { email: string; password?: string; name: string; uniqueCode: string; cipherKey: string }): Promise<User>;
   
   // Friendship operations
   getFriends(userId: string): Promise<User[]>;
@@ -28,8 +30,18 @@ export class DbStorage implements IStorage {
     return user;
   }
 
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    return user;
+  }
+
   async getUserByUniqueCode(code: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.uniqueCode, code)).limit(1);
+    return user;
+  }
+
+  async createUser(data: { email: string; password?: string; name: string; uniqueCode: string; cipherKey: string }): Promise<User> {
+    const [user] = await db.insert(users).values(data).returning();
     return user;
   }
 
@@ -39,6 +51,7 @@ export class DbStorage implements IStorage {
         id: users.id,
         googleId: users.googleId,
         email: users.email,
+        password: users.password,
         name: users.name,
         avatar: users.avatar,
         uniqueCode: users.uniqueCode,

@@ -6,12 +6,31 @@ import { storage } from "./storage";
 import { encryptMessage, decryptMessage } from "./encryption";
 import passport from "./auth";
 import type { User } from "@shared/schema";
+import bcrypt from "bcrypt";
+import { randomBytes } from "crypto";
 
 function isAuthenticated(req: any, res: any, next: any) {
   if (req.isAuthenticated()) {
     return next();
   }
   res.status(401).json({ error: "Unauthorized" });
+}
+
+function generateUniqueCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'CHAT-';
+  for (let i = 0; i < 4; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  code += '-';
+  for (let i = 0; i < 4; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+function generateCipherKey(): string {
+  return randomBytes(32).toString('base64');
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -32,6 +51,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     passport.authenticate("google", { failureRedirect: "/" }),
     (req, res) => {
       res.redirect("/");
+    }
+  );
+
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const { email, password, name } = req.body;
+
+      if (!email || !password || !name) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const uniqueCode = generateUniqueCode();
+      const cipherKey = generateCipherKey();
+
+      const user = await storage.createUser({
+        email,
+        password: hashedPassword,
+        name,
+        uniqueCode,
+        cipherKey,
+      });
+
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ error: "Failed to log in" });
+        }
+        res.json(user);
+      });
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(500).json({ error: "Failed to create account" });
+    }
+  });
+
+  app.post("/api/auth/login",
+    passport.authenticate("local"),
+    (req, res) => {
+      res.json(req.user);
     }
   );
 

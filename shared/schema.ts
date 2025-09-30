@@ -5,8 +5,9 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  googleId: text("google_id").notNull().unique(),
+  googleId: text("google_id").unique(),
   email: text("email").notNull().unique(),
+  password: text("password"),
   name: text("name").notNull(),
   avatar: text("avatar"),
   uniqueCode: varchar("unique_code", { length: 16 }).notNull().unique(),

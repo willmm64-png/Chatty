@@ -1,0 +1,81 @@
+# Privacy Policy for Chatty
+
+Last Updated: 30 September 2025
+
+Chatty ("we," "us," or "our") is a UK-based encrypted messaging web application with a beta "see once" message feature (the "Service"). This Privacy Policy explains how we collect, use, disclose, and protect your personal data in compliance with the UK General Data Protection Regulation (UK GDPR), the Data Protection Act 2018, and other applicable laws as of 2025.
+
+## 1. Information We Collect
+We collect the following types of personal data:
+- **Account Information**: Username, email address, and a hashed version of your password when you sign up.
+- **Messages**: Messages are end-to-end encrypted, meaning only the sender and recipient can access the content. We collect minimal metadata (e.g., sender, recipient, timestamps) to deliver messages.
+- **Beta "See Once" Messages**: The beta "see once" feature is designed to delete messages after viewing. Minimal metadata is collected to facilitate this feature.
+- **Usage Data**: Anonymized data about Service usage, such as IP addresses, device type, browser information, and usage patterns.
+- **Cookies**: Cookies are used to enhance your experience (e.g., maintaining login sessions). You can manage cookie preferences via your browser settings.
+
+## 2. Lawful Basis for Processing
+We process personal data under the following lawful bases under UK GDPR:
+- **Contract**: To provide the Service as per our Terms.
+- **Legitimate Interests**: To improve the Service, ensure security, and prevent fraud.
+- **Consent**: For optional features like cookies or analytics.
+- **Legal Obligation**: To comply with UK laws or regulatory requirements.
+
+## 3. How We Use Your Information
+We use your personal data to:
+- Deliver and maintain the Service, including message delivery and the "see once" feature.
+- Improve the Service through anonymized analytics.
+- Provide customer support and respond to inquiries.
+- Detect and prevent fraudulent or unlawful activity.
+
+## 4. Data Sharing
+We do not sell your personal data. We may share it:
+- With your consent.
+- To comply with legal obligations, such as responding to a court order or regulatory request.
+- With service providers (e.g., hosting providers) acting as data processors, bound by UK GDPR-compliant contracts.
+All data shared with third parties is subject to strict confidentiality and security obligations.
+
+## 5. Data Security
+- **Encryption**: Messages are encrypted end-to-end using industry-standard protocols, ensuring only the intended recipient can access them.
+- **Beta Feature**: The "see once" feature is experimental and designed to prevent saving or forwarding, but external capture methods (e.g., screenshots) are outside our control.
+- **Security Measures**: We implement appropriate technical and organizational measures to protect your data, as required by UK GDPR, but no system is entirely secure.
+
+## 6. Data Retention
+- Account information is retained until you delete your account, after which we delete it within 30 days, except where required by law.
+- Message metadata is retained only as long as necessary to provide the Service.
+- "See once" messages are designed to be deleted after viewing, but we cannot guarantee against external capture.
+
+## 7. Your Rights
+Under UK GDPR, you have the right to:
+- Access your personal data.
+- Correct inaccurate data.
+- Request deletion of your data ("right to be forgotten").
+- Restrict or object to processing.
+- Request data portability.
+- Withdraw consent (where applicable).
+To exercise these rights, contact us at vilmm64@gmail.com. We will respond within one month, as required by UK GDPR.
+
+## 8. Children's Privacy
+Chatty is not intended for users under 13. For users under 16, parental consent is required, as per UK GDPR. If we learn we have collected data from a child under 13, we will delete it. Contact us if you believe this has occurred.
+
+## 9. International Data Transfers
+As a UK-based service, your data is primarily processed in the UK. If we transfer data outside the UK (e.g., to service providers), we ensure compliance with UK GDPR through appropriate safeguards, such as:
+- UK International Data Transfer Agreements (IDTAs).
+- Standard Contractual Clauses (SCCs) for transfers to countries without an adequacy decision (e.g., the US).
+- Binding Corporate Rules (where applicable).
+We do not transfer data to jurisdictions where encryption is prohibited or restricted (see Section 10).
+
+## 10. International Restrictions
+Due to encryption and data protection regulations, the Service is restricted in certain jurisdictions, including but not limited to:
+- **China**: Encryption services must comply with the Cryptography Law, and unauthorised encryption is restricted.
+- **Russia**: Encryption software may require government approval under Federal Law No. 149-FZ.
+- **Iran, North Korea, Syria**: UK and international sanctions restrict access to encryption technologies.
+- **Other Jurisdictions**: Some countries impose restrictions on encrypted communications or require government access to data. You are responsible for ensuring compliance with local laws.
+If you are in a restricted jurisdiction, you must not use Chatty. We may block access from such jurisdictions to comply with international laws.
+
+## 11. Changes to This Privacy Policy
+We may update this Privacy Policy by posting the revised version on the Chatty website. Continued use of the Service after changes constitutes acceptance of the new Policy.
+
+## 12. Contact Us
+For questions or to exercise your data rights, contact us at vilmm64@gmail.com.
+
+## 13. Complaints
+If you are dissatisfied with how we handle your data, you may lodge a complaint with the UK Information Commissioner’s Office (ICO) at www.ico.org.uk or by calling 0303 123 1113.
