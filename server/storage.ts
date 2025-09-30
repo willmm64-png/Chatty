@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { users, friendships, messages, type User, type Friendship, type Message } from "@shared/schema";
-import { eq, and, or, sql, desc, isNull } from "drizzle-orm";
+import { eq, and, or, sql, desc, isNull, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -132,10 +132,16 @@ export class DbStorage implements IStorage {
       }
     }
     
+    const suggestionIds = Array.from(suggestions.keys());
+    
+    if (suggestionIds.length === 0) {
+      return [];
+    }
+    
     const suggestedUsers = await db
       .select()
       .from(users)
-      .where(sql`${users.id} = ANY(${Array.from(suggestions.keys())})`);
+      .where(inArray(users.id, suggestionIds));
     
     return suggestedUsers.map((user: User) => ({
       ...user,
