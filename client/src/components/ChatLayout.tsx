@@ -3,7 +3,7 @@ import ConversationList from "./ConversationList";
 import ChatInterface from "./ChatInterface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Globe, Search, Plus, User } from "lucide-react";
+import { Globe, Search, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface Conversation {
@@ -16,21 +16,13 @@ interface Conversation {
   isOnline: boolean;
 }
 
-interface Message {
-  id: string;
-  content: string;
-  isSent: boolean;
-  isEphemeral: boolean;
-  isRead: boolean;
-  timestamp: string;
-  status?: 'sent' | 'delivered' | 'read';
-}
-
 interface ChatLayoutProps {
   conversations: Conversation[];
   currentUser: {
+    id: string;
     name: string;
     avatar?: string;
+    cipherKey: string;
   };
   onNavigateToAccount?: () => void;
 }
@@ -42,28 +34,6 @@ export default function ChatLayout({
 }: ChatLayoutProps) {
   const [activeConvId, setActiveConvId] = useState(conversations[0]?.id);
   const [searchQuery, setSearchQuery] = useState("");
-
-  // Mock messages for demo
-  const messages: Message[] = [
-    {
-      id: '1',
-      content: 'Hey! How are you doing today?',
-      isSent: false,
-      isEphemeral: true,
-      isRead: false,
-      timestamp: '2:30 PM',
-      status: 'delivered'
-    },
-    {
-      id: '2',
-      content: 'I\'m doing great! Just finished working on an exciting project.',
-      isSent: true,
-      isEphemeral: true,
-      isRead: false,
-      timestamp: '2:31 PM',
-      status: 'read'
-    }
-  ];
 
   const activeConv = conversations.find(c => c.id === activeConvId);
 
@@ -124,11 +94,11 @@ export default function ChatLayout({
       <div className="flex-1">
         {activeConv ? (
           <ChatInterface
+            friendId={activeConv.id}
             contactName={activeConv.name}
             contactAvatar={activeConv.avatar}
             isOnline={activeConv.isOnline}
-            messages={messages}
-            onSendMessage={(msg) => console.log('Send message:', msg)}
+            currentUser={currentUser}
           />
         ) : (
           <div className="h-full flex items-center justify-center text-muted-foreground">

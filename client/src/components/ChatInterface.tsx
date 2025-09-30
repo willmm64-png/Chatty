@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Send, Paperclip, MoreVertical, Phone, Video } from "lucide-react";
 import MessageBubble from "./MessageBubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useQuery } from "@tanstack/react-query";
+import { getMessages, type Message as ApiMessage } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
+import { encryptMessage } from "@/lib/encryption";
 
 interface Message {
   id: string;
@@ -17,25 +21,80 @@ interface Message {
 }
 
 interface ChatInterfaceProps {
+  friendId: string;
   contactName: string;
   contactAvatar?: string;
   isOnline: boolean;
-  messages: Message[];
-  onSendMessage?: (message: string) => void;
+  currentUser: {
+    id: string;
+    name: string;
+    cipherKey: string;
+  };
 }
 
 export default function ChatInterface({
+  friendId,
   contactName,
   contactAvatar,
   isOnline,
-  messages,
-  onSendMessage
+  currentUser
 }: ChatInterfaceProps) {
   const [newMessage, setNewMessage] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+
+  const { data: apiMessages = [], refetch } = useQuery({
+    queryKey: ["/api/messages", friendId],
+    queryFn: () => getMessages(friendId),
+    enabled: !!friendId,
+  });
+
+  useEffect(() => {
+    const transformedMessages = apiMessages.map((msg: ApiMessage) => ({
+      id: msg.id,
+      content: msg.content,
+      isSent: msg.senderId === currentUser.id,
+      isEphemeral: true,
+      isRead: msg.isRead,
+      timestamp: new Date(msg.createdAt).toLocaleTimeString('en-US', { 
+        hour: 'numeric', 
+        minute: '2-digit' 
+      }),
+      status: msg.isRead ? 'read' as const : 'delivered' as const,
+    }));
+    setMessages(transformedMessages);
+  }, [apiMessages, currentUser.id]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    
+    const handleNewMessage = (message: any) => {
+      if (message.senderId === friendId) {
+        refetch();
+      }
+    };
+
+    const handleMessageSent = (message: any) => {
+      if (message.receiverId === friendId) {
+        refetch();
+      }
+    };
+
+    socket.on("new_message", handleNewMessage);
+    socket.on("message_sent", handleMessageSent);
+
+    return () => {
+      socket.off("new_message", handleNewMessage);
+      socket.off("message_sent", handleMessageSent);
+    };
+  }, [friendId, refetch]);
 
   const handleSend = () => {
     if (newMessage.trim()) {
-      onSendMessage?.(newMessage);
+      const socket = getSocket();
+      socket.emit("send_message", {
+        receiverId: friendId,
+        content: newMessage,
+      });
       setNewMessage("");
     }
   };

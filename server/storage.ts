@@ -1,38 +1,182 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { users, friendships, messages, type User, type Friendship, type Message } from "@shared/schema";
+import { eq, and, or, sql, desc, isNull } from "drizzle-orm";
 
 export interface IStorage {
+  // User operations
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getUserByUniqueCode(code: string): Promise<User | undefined>;
+  
+  // Friendship operations
+  getFriends(userId: string): Promise<User[]>;
+  getFriendship(userId: string, friendId: string): Promise<Friendship | undefined>;
+  createFriendship(userId: string, friendId: string): Promise<void>;
+  deleteFriendship(userId: string, friendId: string): Promise<void>;
+  getMutualFriendsCount(userId: string, targetUserId: string): Promise<number>;
+  getSuggestedFriends(userId: string): Promise<Array<User & { mutualCount: number }>>;
+  
+  // Message operations
+  getConversationMessages(userId: string, friendId: string): Promise<Message[]>;
+  createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message>;
+  markMessageAsRead(messageId: string): Promise<void>;
+  deleteViewedMessages(): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DbStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return user;
   }
+
+  async getUserByUniqueCode(code: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.uniqueCode, code)).limit(1);
+    return user;
+  }
+
+  async getFriends(userId: string): Promise<User[]> {
+    const friends = await db
+      .select({
+        id: users.id,
+        googleId: users.googleId,
+        email: users.email,
+        name: users.name,
+        avatar: users.avatar,
+        uniqueCode: users.uniqueCode,
+        cipherKey: users.cipherKey,
+        createdAt: users.createdAt,
+      })
+      .from(friendships)
+      .innerJoin(users, 
+        or(
+          and(eq(friendships.userId, userId), eq(friendships.friendId, users.id)),
+          and(eq(friendships.friendId, userId), eq(friendships.userId, users.id))
+        )!
+      )
+      .where(
+        or(
+          eq(friendships.userId, userId),
+          eq(friendships.friendId, userId)
+        )!
+      );
+
+    return friends.filter((f: User) => f.id !== userId);
+  }
+
+  async getFriendship(userId: string, friendId: string): Promise<Friendship | undefined> {
+    const [friendship] = await db
+      .select()
+      .from(friendships)
+      .where(
+        or(
+          and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
+          and(eq(friendships.userId, friendId), eq(friendships.friendId, userId))
+        )!
+      )
+      .limit(1);
+    return friendship;
+  }
+
+  async createFriendship(userId: string, friendId: string): Promise<void> {
+    await db.insert(friendships).values({
+      userId,
+      friendId,
+    });
+  }
+
+  async deleteFriendship(userId: string, friendId: string): Promise<void> {
+    await db
+      .delete(friendships)
+      .where(
+        or(
+          and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
+          and(eq(friendships.userId, friendId), eq(friendships.friendId, userId))
+        )!
+      );
+  }
+
+  async getMutualFriendsCount(userId: string, targetUserId: string): Promise<number> {
+    const userFriends = await this.getFriends(userId);
+    const targetFriends = await this.getFriends(targetUserId);
+    
+    const userFriendIds = new Set(userFriends.map(f => f.id));
+    const mutualCount = targetFriends.filter(f => userFriendIds.has(f.id)).length;
+    
+    return mutualCount;
+  }
+
+  async getSuggestedFriends(userId: string): Promise<Array<User & { mutualCount: number }>>  {
+    const userFriends = await this.getFriends(userId);
+    const userFriendIds = new Set(userFriends.map(f => f.id));
+    
+    const suggestions = new Map<string, number>();
+    
+    for (const friend of userFriends) {
+      const friendsOfFriend = await this.getFriends(friend.id);
+      for (const fof of friendsOfFriend) {
+        if (fof.id !== userId && !userFriendIds.has(fof.id)) {
+          suggestions.set(fof.id, (suggestions.get(fof.id) || 0) + 1);
+        }
+      }
+    }
+    
+    const suggestedUsers = await db
+      .select()
+      .from(users)
+      .where(sql`${users.id} = ANY(${Array.from(suggestions.keys())})`);
+    
+    return suggestedUsers.map((user: User) => ({
+      ...user,
+      mutualCount: suggestions.get(user.id) || 0,
+    })).sort((a: any, b: any) => b.mutualCount - a.mutualCount);
+  }
+
+  async getConversationMessages(userId: string, friendId: string): Promise<Message[]> {
+    const msgs = await db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          or(
+            and(eq(messages.senderId, userId), eq(messages.receiverId, friendId)),
+            and(eq(messages.senderId, friendId), eq(messages.receiverId, userId))
+          )!,
+          isNull(messages.viewedAt)
+        )!
+      )
+      .orderBy(desc(messages.createdAt));
+    
+    return msgs;
+  }
+
+  async createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message> {
+    const [message] = await db
+      .insert(messages)
+      .values({
+        senderId,
+        receiverId,
+        encryptedContent,
+        isEphemeral: true,
+      })
+      .returning();
+    
+    return message;
+  }
+
+  async markMessageAsRead(messageId: string): Promise<void> {
+    await db
+      .update(messages)
+      .set({
+        isRead: true,
+        viewedAt: new Date(),
+      })
+      .where(eq(messages.id, messageId));
+  }
+
+  async deleteViewedMessages(): Promise<void> {
+    await db
+      .delete(messages)
+      .where(and(eq(messages.isEphemeral, true), sql`${messages.viewedAt} IS NOT NULL`)!);
+  }
 }
 
-export const storage = new MemStorage();
+export const storage = new DbStorage();

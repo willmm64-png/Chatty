@@ -1,38 +1,117 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { MessageCircle, Users, User, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 import ChatLayout from "./ChatLayout";
 import FriendsPage from "./FriendsPage";
 import AccountPage from "./AccountPage";
+import { getFriends, getFriendSuggestions, addFriend, removeFriend, type User as UserType } from "@/lib/api";
+import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
+import { useToast } from "@/hooks/use-toast";
 
 interface MainLayoutProps {
-  user: {
-    name: string;
-    email: string;
-    avatar?: string;
-    uniqueCode: string;
-  };
-  stats: {
-    friendsCount: number;
-    messagesSent: number;
-    daysActive: number;
-  };
-  conversations: any[];
-  friends: any[];
-  suggestions: any[];
+  user: UserType;
   onLogout?: () => void;
 }
 
-export default function MainLayout({
-  user,
-  stats,
-  conversations,
-  friends,
-  suggestions,
-  onLogout
-}: MainLayoutProps) {
+export default function MainLayout({ user, onLogout }: MainLayoutProps) {
   const [activeTab, setActiveTab] = useState<'chat' | 'friends' | 'account'>('chat');
+  const { toast } = useToast();
+
+  // Connect to WebSocket on mount
+  useEffect(() => {
+    connectSocket();
+    
+    const socket = getSocket();
+    
+    socket.on("new_message", (message: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages", message.senderId] });
+      
+      toast({
+        title: "New message",
+        description: "You have a new message",
+      });
+    });
+
+    socket.on("message_sent", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+    });
+
+    return () => {
+      disconnectSocket();
+    };
+  }, [user.id, toast]);
+
+  // Fetch friends list
+  const { data: friends = [], isLoading: friendsLoading } = useQuery({
+    queryKey: ["/api/friends"],
+    queryFn: getFriends,
+  });
+
+  // Fetch friend suggestions
+  const { data: suggestions = [], isLoading: suggestionsLoading } = useQuery({
+    queryKey: ["/api/friends/suggestions"],
+    queryFn: getFriendSuggestions,
+  });
+
+  // Add friend mutation
+  const addFriendMutation = useMutation({
+    mutationFn: (uniqueCode: string) => addFriend(uniqueCode),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/suggestions"] });
+      toast({
+        title: "Friend added!",
+        description: "You are now connected with your friend.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add friend",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Remove friend mutation
+  const removeFriendMutation = useMutation({
+    mutationFn: (friendId: string) => removeFriend(friendId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+      toast({
+        title: "Friend removed",
+        description: "You have removed this friend.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to remove friend",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Calculate stats from friends data
+  const stats = {
+    friendsCount: friends.length,
+    messagesSent: 0,
+    daysActive: 0,
+  };
+
+  // Convert friends to conversations format for ChatLayout
+  const conversations = friends.map(friend => ({
+    id: friend.id,
+    name: friend.name,
+    avatar: friend.avatar,
+    lastMessage: '',
+    timestamp: '',
+    unreadCount: 0,
+    isOnline: friend.isOnline || false,
+  }));
 
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -124,22 +203,21 @@ export default function MainLayout({
         )}
         {activeTab === 'friends' && (
           <FriendsPage
-            friends={friends}
-            suggestions={suggestions}
+            friends={friends.map(f => ({ ...f, mutualFriendsCount: f.mutualFriendsCount || 0, isOnline: f.isOnline || false }))}
+            suggestions={suggestions.map(s => ({ ...s, mutualFriendsCount: s.mutualFriendsCount || 0 }))}
             onMessageFriend={(id) => {
-              console.log('Message friend:', id);
               setActiveTab('chat');
             }}
-            onRemoveFriend={(id) => console.log('Remove friend:', id)}
-            onAddFriend={(id) => console.log('Add friend:', id)}
-            onDismissSuggestion={(id) => console.log('Dismiss suggestion:', id)}
+            onRemoveFriend={(id) => removeFriendMutation.mutate(id)}
+            onAddFriend={(id) => {}}
+            onDismissSuggestion={(id) => {}}
           />
         )}
         {activeTab === 'account' && (
           <AccountPage
             user={user}
             stats={stats}
-            onAddFriend={(code) => console.log('Add friend with code:', code)}
+            onAddFriend={(code) => addFriendMutation.mutate(code)}
             onLogout={onLogout}
           />
         )}

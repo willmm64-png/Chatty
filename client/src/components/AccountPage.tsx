@@ -2,9 +2,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { MessageCircle, Users, TrendingUp, LogOut, Settings } from "lucide-react";
 import UniqueCodeDisplay from "./UniqueCodeDisplay";
+import { useMutation } from "@tanstack/react-query";
+import { logout } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 interface AccountPageProps {
   user: {
@@ -23,15 +25,44 @@ interface AccountPageProps {
 }
 
 export default function AccountPage({ user, stats, onAddFriend, onLogout }: AccountPageProps) {
+  const { toast } = useToast();
+
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      toast({
+        title: "Logged out",
+        description: "You have been successfully logged out.",
+      });
+      onLogout?.();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to logout. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLogout = () => {
+    logoutMutation.mutate();
+  };
+
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-accent font-bold">My Account</h1>
-          <Button variant="outline" onClick={onLogout} data-testid="button-logout">
+          <Button 
+            variant="outline" 
+            onClick={handleLogout}
+            disabled={logoutMutation.isPending}
+            data-testid="button-logout"
+          >
             <LogOut className="w-4 h-4 mr-2" />
-            Logout
+            {logoutMutation.isPending ? "Logging out..." : "Logout"}
           </Button>
         </div>
 
