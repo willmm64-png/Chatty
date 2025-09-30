@@ -38,7 +38,7 @@ export default function ChatLayout({
   const activeConv = conversations.find(c => c.id === activeConvId);
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex h-full bg-background">
       {/* Sidebar */}
       <div className="w-80 border-r flex flex-col bg-card">
         {/* Sidebar Header */}
