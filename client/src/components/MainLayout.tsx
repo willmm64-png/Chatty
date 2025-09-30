@@ -106,7 +106,7 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
   const conversations = friends.map(friend => ({
     id: friend.id,
     name: friend.name,
-    avatar: friend.avatar,
+    avatar: friend.avatar || undefined,
     lastMessage: '',
     timestamp: '',
     unreadCount: 0,
@@ -197,14 +197,28 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
         {activeTab === 'chat' && (
           <ChatLayout
             conversations={conversations}
-            currentUser={user}
+            currentUser={{
+              id: user.id,
+              name: user.name,
+              avatar: user.avatar || undefined,
+              cipherKey: user.cipherKey,
+            }}
             onNavigateToAccount={() => setActiveTab('account')}
           />
         )}
         {activeTab === 'friends' && (
           <FriendsPage
-            friends={friends.map(f => ({ ...f, mutualFriendsCount: f.mutualFriendsCount || 0, isOnline: f.isOnline || false }))}
-            suggestions={suggestions.map(s => ({ ...s, mutualFriendsCount: s.mutualFriendsCount || 0 }))}
+            friends={friends.map(f => ({ 
+              ...f, 
+              avatar: f.avatar || undefined,
+              mutualFriendsCount: f.mutualFriendsCount || 0, 
+              isOnline: f.isOnline || false 
+            }))}
+            suggestions={suggestions.map(s => ({ 
+              ...s, 
+              avatar: s.avatar || undefined,
+              mutualFriendsCount: s.mutualFriendsCount || 0 
+            }))}
             onMessageFriend={(id) => {
               setActiveTab('chat');
             }}
@@ -215,7 +229,12 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
         )}
         {activeTab === 'account' && (
           <AccountPage
-            user={user}
+            user={{
+              name: user.name,
+              email: user.email,
+              avatar: user.avatar || undefined,
+              uniqueCode: user.uniqueCode,
+            }}
             stats={stats}
             onAddFriend={(code) => addFriendMutation.mutate(code)}
             onLogout={onLogout}

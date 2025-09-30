@@ -6,6 +6,7 @@ export interface PublicUser {
   name: string;
   avatar?: string | null;
   uniqueCode: string;
+  cipherKey: string;
   createdAt: Date;
 }
 
@@ -16,6 +17,7 @@ export function sanitizeUser(user: User): PublicUser {
     name: user.name,
     avatar: user.avatar,
     uniqueCode: user.uniqueCode,
+    cipherKey: user.cipherKey,
     createdAt: user.createdAt,
   };
 }

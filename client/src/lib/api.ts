@@ -6,6 +6,7 @@ export interface User {
   email: string;
   avatar?: string | null;
   uniqueCode: string;
+  cipherKey: string;
   createdAt: string;
 }
 
