@@ -1,5 +1,4 @@
 import { apiRequest } from "./queryClient";
-import { getAuthHeaders } from "./supabase";
 
 export interface User {
   id: string;
@@ -33,7 +32,6 @@ export interface Message {
 export async function checkAuth(): Promise<User | null> {
   try {
     const response = await fetch("/api/user", {
-      headers: getAuthHeaders(),
       credentials: "include",
     });
     if (!response.ok) {
@@ -45,47 +43,12 @@ export async function checkAuth(): Promise<User | null> {
   }
 }
 
-export async function signup(email: string, password: string, name: string): Promise<{ user: User; session: any }> {
-  const response = await fetch("/api/auth/signup", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ email, password, name }),
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Signup failed");
-  }
-  
-  return await response.json();
-}
-
-export async function login(email: string, password: string): Promise<{ user: User; session: any }> {
-  const response = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ email, password }),
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Login failed");
-  }
-  
-  return await response.json();
-}
-
 export async function logout(): Promise<void> {
   await apiRequest("POST", "/api/logout");
 }
 
 export async function getFriends(): Promise<Friend[]> {
   const response = await fetch("/api/friends", {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!response.ok) {
@@ -96,7 +59,6 @@ export async function getFriends(): Promise<Friend[]> {
 
 export async function getFriendSuggestions(): Promise<Friend[]> {
   const response = await fetch("/api/friends/suggestions", {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!response.ok) {
@@ -110,7 +72,6 @@ export async function addFriend(uniqueCode: string): Promise<{ friend: Friend; m
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeaders(),
     },
     credentials: "include",
     body: JSON.stringify({ uniqueCode }),
@@ -128,7 +89,6 @@ export async function removeFriend(friendId: string): Promise<void> {
 
 export async function getMessages(friendId: string): Promise<Message[]> {
   const response = await fetch(`/api/messages/${friendId}`, {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!response.ok) {
