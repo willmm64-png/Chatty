@@ -2,13 +2,19 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Send, Paperclip, MoreVertical, Phone, Video } from "lucide-react";
+import { Send, Paperclip, MoreVertical, Phone, Video, Ban } from "lucide-react";
 import MessageBubble from "./MessageBubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useQuery } from "@tanstack/react-query";
 import { getMessages, type Message as ApiMessage } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { encryptMessage } from "@/lib/encryption";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Message {
   id: string;
@@ -30,6 +36,7 @@ interface ChatInterfaceProps {
     name: string;
     cipherKey: string;
   };
+  onBlock?: (userId: string) => void;
 }
 
 export default function ChatInterface({
@@ -37,7 +44,8 @@ export default function ChatInterface({
   contactName,
   contactAvatar,
   isOnline,
-  currentUser
+  currentUser,
+  onBlock
 }: ChatInterfaceProps) {
   const [newMessage, setNewMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -142,9 +150,23 @@ export default function ChatInterface({
           <Button size="icon" variant="ghost" data-testid="button-video-call">
             <Video className="w-5 h-5" />
           </Button>
-          <Button size="icon" variant="ghost" data-testid="button-more-options">
-            <MoreVertical className="w-5 h-5" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="ghost" data-testid="button-more-options">
+                <MoreVertical className="w-5 h-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem 
+                onClick={() => onBlock?.(friendId)}
+                className="text-destructive"
+                data-testid="button-block-user"
+              >
+                <Ban className="w-4 h-4 mr-2" />
+                Block User
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 

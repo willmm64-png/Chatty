@@ -1,6 +1,6 @@
 import { db } from "./db";
-import { users, friendships, messages, type User, type Friendship, type Message } from "@shared/schema";
-import { eq, and, or, sql, desc, isNull, inArray } from "drizzle-orm";
+import { users, friendships, messages, blockedUsers, type User, type Friendship, type Message } from "@shared/schema";
+import { eq, and, or, sql, desc, isNull, inArray, notInArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -22,6 +22,12 @@ export interface IStorage {
   createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message>;
   markMessageAsRead(messageId: string): Promise<void>;
   deleteViewedMessages(): Promise<void>;
+  
+  // Block operations
+  blockUser(userId: string, blockedUserId: string): Promise<void>;
+  unblockUser(userId: string, blockedUserId: string): Promise<void>;
+  isBlocked(userId: string, otherUserId: string): Promise<boolean>;
+  getBlockedUserIds(userId: string): Promise<string[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -72,7 +78,8 @@ export class DbStorage implements IStorage {
         )!
       );
 
-    return friends.filter((f: User) => f.id !== userId);
+    const blockedIds = await this.getBlockedUserIds(userId);
+    return friends.filter((f: User) => f.id !== userId && !blockedIds.includes(f.id));
   }
 
   async getFriendship(userId: string, friendId: string): Promise<Friendship | undefined> {
@@ -195,6 +202,31 @@ export class DbStorage implements IStorage {
     await db
       .delete(messages)
       .where(and(eq(messages.isEphemeral, true), sql`${messages.viewedAt} IS NOT NULL`)!);
+  }
+
+  async blockUser(userId: string, blockedUserId: string): Promise<void> {
+    await db.insert(blockedUsers).values({ userId, blockedUserId });
+  }
+
+  async unblockUser(userId: string, blockedUserId: string): Promise<void> {
+    await db.delete(blockedUsers).where(
+      and(eq(blockedUsers.userId, userId), eq(blockedUsers.blockedUserId, blockedUserId))!
+    );
+  }
+
+  async isBlocked(userId: string, otherUserId: string): Promise<boolean> {
+    const [block] = await db.select().from(blockedUsers).where(
+      or(
+        and(eq(blockedUsers.userId, userId), eq(blockedUsers.blockedUserId, otherUserId)),
+        and(eq(blockedUsers.userId, otherUserId), eq(blockedUsers.blockedUserId, userId))
+      )!
+    ).limit(1);
+    return !!block;
+  }
+
+  async getBlockedUserIds(userId: string): Promise<string[]> {
+    const blocks = await db.select().from(blockedUsers).where(eq(blockedUsers.userId, userId));
+    return blocks.map(b => b.blockedUserId);
   }
 }
 

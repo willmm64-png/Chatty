@@ -95,6 +95,27 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
     },
   });
 
+  // Block user mutation
+  const blockUserMutation = useMutation({
+    mutationFn: (userId: string) => 
+      fetch(`/api/block/${userId}`, { method: 'POST', credentials: 'include' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+      setActiveTab('friends');
+      toast({
+        title: "User blocked",
+        description: "This user has been blocked.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to block user",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Calculate stats from friends data
   const stats = {
     friendsCount: friends.length,
@@ -204,6 +225,7 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
               cipherKey: user.cipherKey,
             }}
             onNavigateToAccount={() => setActiveTab('account')}
+            onBlock={(userId) => blockUserMutation.mutate(userId)}
           />
         )}
         {activeTab === 'friends' && (

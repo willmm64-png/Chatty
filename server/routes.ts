@@ -152,6 +152,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
+  app.post("/api/block/:userId", isAuthenticated, async (req, res) => {
+    const user = req.user as User;
+    await storage.blockUser(user.id, req.params.userId);
+    await storage.deleteFriendship(user.id, req.params.userId);
+    res.json({ success: true });
+  });
+
+  app.delete("/api/block/:userId", isAuthenticated, async (req, res) => {
+    const user = req.user as User;
+    await storage.unblockUser(user.id, req.params.userId);
+    res.json({ success: true });
+  });
+
   // Message routes
   app.get("/api/messages/:friendId", isAuthenticated, async (req, res) => {
     const user = req.user as User;
@@ -200,6 +213,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }) => {
       const receiver = await storage.getUser(data.receiverId);
       if (!receiver) return;
+
+      const isBlocked = await storage.isBlocked(userId, data.receiverId);
+      if (isBlocked) return;
 
       const encryptedContent = encryptMessage(data.content, user.cipherKey);
       const message = await storage.createMessage(userId, data.receiverId, encryptedContent);

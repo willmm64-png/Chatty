@@ -25,12 +25,14 @@ interface ChatLayoutProps {
     cipherKey: string;
   };
   onNavigateToAccount?: () => void;
+  onBlock?: (userId: string) => void;
 }
 
 export default function ChatLayout({ 
   conversations, 
   currentUser,
-  onNavigateToAccount 
+  onNavigateToAccount,
+  onBlock
 }: ChatLayoutProps) {
   const [activeConvId, setActiveConvId] = useState(conversations[0]?.id);
   const [searchQuery, setSearchQuery] = useState("");
@@ -99,6 +101,7 @@ export default function ChatLayout({
             contactAvatar={activeConv.avatar}
             isOnline={activeConv.isOnline}
             currentUser={currentUser}
+            onBlock={onBlock}
           />
         ) : (
           <div className="h-full flex items-center justify-center text-muted-foreground">
