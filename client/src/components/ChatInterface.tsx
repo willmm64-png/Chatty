@@ -62,7 +62,19 @@ export default function ChatInterface({
       status: msg.isRead ? 'read' as const : 'delivered' as const,
     }));
     setMessages(transformedMessages);
-  }, [apiMessages, currentUser.id]);
+    
+    // Mark received messages as read (see once)
+    apiMessages.forEach((msg: ApiMessage) => {
+      if (msg.senderId === friendId && !msg.isRead) {
+        fetch(`/api/messages/${friendId}/read`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ messageId: msg.id }),
+        });
+      }
+    });
+  }, [apiMessages, currentUser.id, friendId]);
 
   useEffect(() => {
     const socket = getSocket();

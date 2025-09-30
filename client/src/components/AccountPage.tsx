@@ -50,7 +50,7 @@ export default function AccountPage({ user, stats, onAddFriend, onLogout }: Acco
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
+    <div className="h-full overflow-auto bg-background p-6">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
