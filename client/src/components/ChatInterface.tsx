@@ -63,9 +63,9 @@ export default function ChatInterface({
     }));
     setMessages(transformedMessages);
     
-    // Mark received messages as read (see once)
+    // Mark all messages as read (see once for both sent and received)
     apiMessages.forEach((msg: ApiMessage) => {
-      if (msg.senderId === friendId && !msg.isRead) {
+      if (!msg.isRead) {
         fetch(`/api/messages/${friendId}/read`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
