@@ -144,12 +144,12 @@ export default function AuthCard({ onGoogleSignIn, onAuthSuccess }: AuthCardProp
 
           <p className="text-xs text-center text-muted-foreground">
             By continuing, you agree to our{" "}
-            <Link href="/terms">
-              <a className="text-primary hover:underline" data-testid="link-terms">Terms of Service</a>
+            <Link href="/terms" className="text-primary hover:underline" data-testid="link-terms">
+              Terms of Service
             </Link>{" "}
             and{" "}
-            <Link href="/privacy">
-              <a className="text-primary hover:underline" data-testid="link-privacy">Privacy Policy</a>
+            <Link href="/privacy" className="text-primary hover:underline" data-testid="link-privacy">
+              Privacy Policy
             </Link>
           </p>
 

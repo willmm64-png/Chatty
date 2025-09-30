@@ -6,6 +6,7 @@ import { storage } from "./storage";
 import { encryptMessage, decryptMessage } from "./encryption";
 import passport from "./auth";
 import type { User } from "@shared/schema";
+import { sanitizeUser } from "./utils";
 import bcrypt from "bcrypt";
 import { randomBytes } from "crypto";
 
@@ -83,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (err) {
           return res.status(500).json({ error: "Failed to log in" });
         }
-        res.json(user);
+        res.json(sanitizeUser(user));
       });
     } catch (error) {
       console.error("Signup error:", error);
@@ -94,7 +95,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login",
     passport.authenticate("local"),
     (req, res) => {
-      res.json(req.user);
+      res.json(sanitizeUser(req.user as User));
     }
   );
 
@@ -105,20 +106,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/user", isAuthenticated, (req, res) => {
-    res.json(req.user);
+    res.json(sanitizeUser(req.user as User));
   });
 
   // Friend routes
   app.get("/api/friends", isAuthenticated, async (req, res) => {
     const user = req.user as User;
     const friends = await storage.getFriends(user.id);
-    res.json(friends);
+    res.json(friends.map(sanitizeUser));
   });
 
   app.get("/api/friends/suggestions", isAuthenticated, async (req, res) => {
     const user = req.user as User;
     const suggestions = await storage.getSuggestedFriends(user.id);
-    res.json(suggestions);
+    res.json(suggestions.map(s => ({ ...sanitizeUser(s), mutualCount: s.mutualCount })));
   });
 
   app.post("/api/friends/add", isAuthenticated, async (req, res) => {
@@ -142,7 +143,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await storage.createFriendship(user.id, friend.id);
     const mutualCount = await storage.getMutualFriendsCount(user.id, friend.id);
 
-    res.json({ friend, mutualCount });
+    res.json({ friend: sanitizeUser(friend), mutualCount });
   });
 
   app.delete("/api/friends/:friendId", isAuthenticated, async (req, res) => {

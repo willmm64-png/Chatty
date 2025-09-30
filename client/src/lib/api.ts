@@ -4,17 +4,18 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  avatar?: string;
+  avatar?: string | null;
   uniqueCode: string;
-  cipherKey: string;
+  createdAt: string;
 }
 
 export interface Friend {
   id: string;
   name: string;
   email: string;
-  avatar?: string;
+  avatar?: string | null;
   uniqueCode: string;
+  createdAt: string;
   mutualFriendsCount?: number;
   isOnline?: boolean;
 }
