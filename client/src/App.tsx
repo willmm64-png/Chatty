@@ -28,6 +28,11 @@ function Router() {
     window.location.href = "/auth/google";
   };
 
+  const handleAuthSuccess = (authenticatedUser: User) => {
+    setUser(authenticatedUser);
+    setShowAuth(false);
+  };
+
   const handleLogout = () => {
     setUser(null);
     setShowAuth(false);
@@ -46,7 +51,10 @@ function Router() {
 
   if (!user) {
     return showAuth ? (
-      <AuthCard onGoogleSignIn={handleGoogleSignIn} />
+      <AuthCard 
+        onGoogleSignIn={handleGoogleSignIn}
+        onAuthSuccess={handleAuthSuccess}
+      />
     ) : (
       <HomePage onGetStarted={() => setShowAuth(true)} />
     );

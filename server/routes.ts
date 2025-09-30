@@ -5,12 +5,49 @@ import { sessionMiddleware } from "./index";
 import { storage } from "./storage";
 import { encryptMessage, decryptMessage } from "./encryption";
 import passport from "./auth";
+import { supabase } from "./supabase";
 import type { User } from "@shared/schema";
+import { randomBytes } from "crypto";
 
-function isAuthenticated(req: any, res: any, next: any) {
+function generateUniqueCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'CHAT-';
+  for (let i = 0; i < 4; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  code += '-';
+  for (let i = 0; i < 4; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+function generateCipherKey(): string {
+  return randomBytes(32).toString('base64');
+}
+
+async function isAuthenticated(req: any, res: any, next: any) {
+  // Check session-based auth (Google OAuth)
   if (req.isAuthenticated()) {
     return next();
   }
+  
+  // Check JWT-based auth (Supabase)
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.substring(7);
+    
+    const { data: { user: supabaseUser }, error } = await supabase.auth.getUser(token);
+    
+    if (supabaseUser && !error) {
+      const dbUser = await storage.getUserByEmail(supabaseUser.email!);
+      if (dbUser) {
+        req.user = dbUser;
+        return next();
+      }
+    }
+  }
+  
   res.status(401).json({ error: "Unauthorized" });
 }
 
@@ -23,7 +60,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     },
   });
 
-  // Auth routes
+  // Auth routes - Google OAuth
   app.get("/auth/google", passport.authenticate("google", {
     scope: ["profile", "email"],
   }));
@@ -34,6 +71,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.redirect("/");
     }
   );
+
+  // Auth routes - JWT/Supabase
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const { email, password, name } = req.body;
+      
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+      });
+
+      if (error) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      if (data.user) {
+        const uniqueCode = generateUniqueCode();
+        const cipherKey = generateCipherKey();
+
+        const dbUser = await storage.createUser({
+          email: data.user.email!,
+          name: name || email.split('@')[0],
+          uniqueCode,
+          cipherKey,
+          googleId: null,
+          avatar: null,
+        });
+
+        return res.json({
+          user: dbUser,
+          session: data.session,
+        });
+      }
+
+      res.status(400).json({ error: "Failed to create user" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        return res.status(401).json({ error: error.message });
+      }
+
+      if (data.user) {
+        const dbUser = await storage.getUserByEmail(data.user.email!);
+        
+        if (!dbUser) {
+          return res.status(404).json({ error: "User not found in database" });
+        }
+
+        return res.json({
+          user: dbUser,
+          session: data.session,
+        });
+      }
+
+      res.status(401).json({ error: "Authentication failed" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
 
   app.post("/api/logout", (req, res) => {
     req.logout(() => {
