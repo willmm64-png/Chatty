@@ -236,9 +236,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Cleanup viewed messages periodically
+  // Cleanup messages older than 24 hours periodically
   setInterval(async () => {
-    await storage.deleteViewedMessages();
+    await storage.deleteOldMessages();
   }, 60000); // Every minute
 
   return httpServer;

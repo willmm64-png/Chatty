@@ -2,7 +2,7 @@
 
 ## Overview
 
-Chatty is a modern, secure messaging web application with end-to-end encryption and ephemeral "see once" messaging features. Built with a focus on privacy and global connectivity, it enables users to connect with friends worldwide using unique shareable codes. The application emphasizes security through encryption, ephemeral messages, and a trust-building design language inspired by modern messaging platforms like Telegram, Signal, and Discord.
+Chatty is a modern, secure messaging web application with end-to-end encryption and 24-hour ephemeral messaging. Built with a focus on privacy and global connectivity, it enables users to connect with friends worldwide using unique shareable codes. The application emphasizes security through encryption, time-limited messages, and a trust-building design language inspired by modern messaging platforms like Telegram, Signal, and Discord.
 
 ## User Preferences
 
@@ -29,7 +29,7 @@ Preferred communication style: Simple, everyday language.
 - Dark mode as primary with light mode support
 - Global connectivity theme with world map motifs
 - Dopamine-driven interactions with smooth micro-animations
-- Trust-building design emphasizing encryption and ephemeral messaging
+- Trust-building design emphasizing encryption and 24-hour ephemeral messaging
 
 **State Management:**
 - React Query for server state with aggressive caching strategies
@@ -62,7 +62,7 @@ Preferred communication style: Simple, everyday language.
 - Client-side XOR cipher encryption using user-specific cipher keys
 - Each user has a unique 32-byte base64-encoded cipher key
 - Messages encrypted before transmission and decrypted on receipt
-- Ephemeral message support with automatic deletion after viewing
+- Ephemeral messaging with automatic deletion after 24 hours
 
 ### Data Storage
 
@@ -98,10 +98,11 @@ Preferred communication style: Simple, everyday language.
 - CSRF protection through same-origin policy
 
 **Privacy Features:**
-- Ephemeral messages marked for deletion after viewing
-- Optional message read receipts
+- 24-hour ephemeral messaging with automatic deletion
+- Messages remain viewable for 24 hours before auto-deletion
 - Minimal metadata collection
-- Automatic cleanup of viewed ephemeral messages
+- Automatic cleanup of messages older than 24 hours (runs every minute)
+- User blocking system to prevent unwanted communication
 
 ## External Dependencies
 

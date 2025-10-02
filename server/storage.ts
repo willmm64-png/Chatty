@@ -21,7 +21,7 @@ export interface IStorage {
   getConversationMessages(userId: string, friendId: string): Promise<Message[]>;
   createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message>;
   markMessageAsRead(messageId: string): Promise<void>;
-  deleteViewedMessages(): Promise<void>;
+  deleteOldMessages(): Promise<void>;
   
   // Block operations
   blockUser(userId: string, blockedUserId: string): Promise<void>;
@@ -161,12 +161,9 @@ export class DbStorage implements IStorage {
       .select()
       .from(messages)
       .where(
-        and(
-          or(
-            and(eq(messages.senderId, userId), eq(messages.receiverId, friendId)),
-            and(eq(messages.senderId, friendId), eq(messages.receiverId, userId))
-          )!,
-          isNull(messages.viewedAt)
+        or(
+          and(eq(messages.senderId, userId), eq(messages.receiverId, friendId)),
+          and(eq(messages.senderId, friendId), eq(messages.receiverId, userId))
         )!
       )
       .orderBy(desc(messages.createdAt));
@@ -193,15 +190,15 @@ export class DbStorage implements IStorage {
       .update(messages)
       .set({
         isRead: true,
-        viewedAt: new Date(),
       })
       .where(eq(messages.id, messageId));
   }
 
-  async deleteViewedMessages(): Promise<void> {
+  async deleteOldMessages(): Promise<void> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     await db
       .delete(messages)
-      .where(and(eq(messages.isEphemeral, true), sql`${messages.viewedAt} IS NOT NULL`)!);
+      .where(sql`${messages.createdAt} < ${twentyFourHoursAgo}`);
   }
 
   async blockUser(userId: string, blockedUserId: string): Promise<void> {

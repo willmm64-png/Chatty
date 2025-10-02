@@ -61,28 +61,16 @@ export default function ChatInterface({
       id: msg.id,
       content: msg.content,
       isSent: msg.senderId === currentUser.id,
-      isEphemeral: true,
+      isEphemeral: false,
       isRead: msg.isRead,
       timestamp: new Date(msg.createdAt).toLocaleTimeString('en-US', { 
         hour: 'numeric', 
         minute: '2-digit' 
       }),
-      status: msg.isRead ? 'read' as const : 'delivered' as const,
+      status: 'delivered' as const,
     }));
     setMessages(transformedMessages);
-    
-    // Mark all messages as read (see once for both sent and received)
-    apiMessages.forEach((msg: ApiMessage) => {
-      if (!msg.isRead) {
-        fetch(`/api/messages/${friendId}/read`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ messageId: msg.id }),
-        });
-      }
-    });
-  }, [apiMessages, currentUser.id, friendId]);
+  }, [apiMessages, currentUser.id]);
 
   useEffect(() => {
     const socket = getSocket();
