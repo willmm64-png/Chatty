@@ -9,6 +9,10 @@ import type { User } from "@shared/schema";
 import { sanitizeUser } from "./utils";
 import bcrypt from "bcrypt";
 import { randomBytes } from "crypto";
+import rateLimit from "express-rate-limit";
+import { db } from "./db";
+import { messages } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 function isAuthenticated(req: any, res: any, next: any) {
   if (req.isAuthenticated()) {
@@ -34,6 +38,31 @@ function generateCipherKey(): string {
   return randomBytes(32).toString('base64');
 }
 
+// Rate limiters
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 requests per window
+  message: { error: "Too many authentication attempts, please try again later" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const messageLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 messages per minute
+  message: { error: "Too many messages, please slow down" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const friendLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // 10 friend requests per minute
+  message: { error: "Too many friend requests, please slow down" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   const io = new SocketIOServer(httpServer, {
@@ -42,6 +71,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       credentials: true,
     },
   });
+
+  // Per-user rate limiting for messages (persists across reconnects)
+  const userMessageTimestamps = new Map<string, number[]>();
+  const MESSAGE_LIMIT = 30; // 30 messages
+  const MESSAGE_WINDOW = 60000; // per 60 seconds
 
   // Auth routes
   app.get("/auth/google", passport.authenticate("google", {
@@ -55,7 +89,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   );
 
-  app.post("/api/auth/signup", async (req, res) => {
+  app.post("/api/auth/signup", authLimiter, async (req, res) => {
     try {
       const { email, password, name } = req.body;
 
@@ -93,6 +127,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/auth/login",
+    authLimiter,
     passport.authenticate("local"),
     (req, res) => {
       res.json(sanitizeUser(req.user as User));
@@ -122,7 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(suggestions.map(s => ({ ...sanitizeUser(s), mutualCount: s.mutualCount })));
   });
 
-  app.post("/api/friends/add", isAuthenticated, async (req, res) => {
+  app.post("/api/friends/add", isAuthenticated, friendLimiter, async (req, res) => {
     const user = req.user as User;
     const { uniqueCode } = req.body;
 
@@ -186,7 +221,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/messages/:friendId/read", isAuthenticated, async (req, res) => {
+    const user = req.user as User;
     const { messageId } = req.body;
+    
+    // Verify ownership - user must be the receiver
+    const [message] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
+    if (!message || message.receiverId !== user.id) {
+      console.log(`[SECURITY] User ${user.id} attempted to mark message ${messageId} as read without ownership`);
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    
     await storage.markMessageAsRead(messageId);
     res.json({ success: true });
   });
@@ -211,6 +255,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       receiverId: string;
       content: string;
     }) => {
+      // Per-user rate limit check (persists across reconnects)
+      const now = Date.now();
+      const timestamps = userMessageTimestamps.get(userId) || [];
+      timestamps.push(now);
+      const recentMessages = timestamps.filter(ts => now - ts < MESSAGE_WINDOW);
+      userMessageTimestamps.set(userId, recentMessages);
+
+      if (recentMessages.length > MESSAGE_LIMIT) {
+        console.log(`[SECURITY] User ${userId} exceeded message rate limit (${recentMessages.length} messages in ${MESSAGE_WINDOW}ms)`);
+        socket.emit("error", { message: "Too many messages, please slow down" });
+        return;
+      }
+
       const receiver = await storage.getUser(data.receiverId);
       if (!receiver) return;
 
@@ -228,6 +285,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       socket.emit("message_sent", {
         ...message,
         content: data.content,
+      });
+    });
+
+    socket.on("message_delivered", async (data: { messageId: string }) => {
+      const [message] = await db.select().from(messages).where(eq(messages.id, data.messageId)).limit(1);
+      
+      // Verify the user is the receiver of this message
+      if (!message || message.receiverId !== userId) {
+        console.log(`[SECURITY] User ${userId} attempted to mark message ${data.messageId} as delivered without ownership`);
+        return;
+      }
+
+      await storage.markMessageAsDelivered(data.messageId);
+      io.to(`user:${message.senderId}`).emit("message_status_update", {
+        messageId: data.messageId,
+        status: "delivered",
+        deliveredAt: new Date(),
+      });
+    });
+
+    socket.on("message_read", async (data: { messageId: string }) => {
+      const [message] = await db.select().from(messages).where(eq(messages.id, data.messageId)).limit(1);
+      
+      // Verify the user is the receiver of this message
+      if (!message || message.receiverId !== userId) {
+        console.log(`[SECURITY] User ${userId} attempted to mark message ${data.messageId} as read without ownership`);
+        return;
+      }
+
+      await storage.markMessageAsRead(data.messageId);
+      io.to(`user:${message.senderId}`).emit("message_status_update", {
+        messageId: data.messageId,
+        status: "read",
+        readAt: new Date(),
       });
     });
 

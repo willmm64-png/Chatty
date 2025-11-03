@@ -7,6 +7,7 @@ import { queryClient } from "@/lib/queryClient";
 import ChatLayout from "./ChatLayout";
 import FriendsPage from "./FriendsPage";
 import AccountPage from "./AccountPage";
+import OnboardingTutorial from "./OnboardingTutorial";
 import { getFriends, getFriendSuggestions, addFriend, removeFriend, type User as UserType } from "@/lib/api";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
 import { useToast } from "@/hooks/use-toast";
@@ -18,7 +19,16 @@ interface MainLayoutProps {
 
 export default function MainLayout({ user, onLogout }: MainLayoutProps) {
   const [activeTab, setActiveTab] = useState<'chat' | 'friends' | 'account'>('chat');
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const { toast } = useToast();
+
+  // Check if user needs onboarding
+  useEffect(() => {
+    const hasCompletedOnboarding = localStorage.getItem("chatty_onboarding_completed");
+    if (!hasCompletedOnboarding) {
+      setShowOnboarding(true);
+    }
+  }, []);
 
   // Connect to WebSocket on mount
   useEffect(() => {
@@ -263,6 +273,11 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
           />
         )}
       </div>
+
+      <OnboardingTutorial 
+        open={showOnboarding} 
+        onClose={() => setShowOnboarding(false)} 
+      />
     </div>
   );
 }

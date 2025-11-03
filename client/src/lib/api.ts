@@ -27,7 +27,10 @@ export interface Message {
   receiverId: string;
   content: string;
   encryptedContent: string;
+  isEphemeral: boolean;
+  deliveredAt: string | null;
   isRead: boolean;
+  readAt: string | null;
   createdAt: string;
 }
 

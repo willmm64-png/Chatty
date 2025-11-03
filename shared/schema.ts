@@ -28,8 +28,9 @@ export const messages = pgTable("messages", {
   receiverId: varchar("receiver_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   encryptedContent: text("encrypted_content").notNull(),
   isEphemeral: boolean("is_ephemeral").default(true).notNull(),
+  deliveredAt: timestamp("delivered_at"),
   isRead: boolean("is_read").default(false).notNull(),
-  viewedAt: timestamp("viewed_at"),
+  readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

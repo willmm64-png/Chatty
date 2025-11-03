@@ -15,11 +15,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { addToQueue, getQueue, removeFromQueue } from "@/lib/offlineQueue";
 
 interface Message {
   id: string;
   content: string;
   isSent: boolean;
+  senderId: string;
   isEphemeral: boolean;
   isRead: boolean;
   timestamp: string;
@@ -49,6 +51,7 @@ export default function ChatInterface({
 }: ChatInterfaceProps) {
   const [newMessage, setNewMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [isSocketConnected, setIsSocketConnected] = useState(true);
 
   const { data: apiMessages = [], refetch } = useQuery({
     queryKey: ["/api/messages", friendId],
@@ -62,13 +65,14 @@ export default function ChatInterface({
       id: msg.id,
       content: msg.content,
       isSent: msg.senderId === currentUser.id,
+      senderId: msg.senderId,
       isEphemeral: false,
       isRead: msg.isRead,
       timestamp: new Date(msg.createdAt).toLocaleTimeString('en-US', { 
         hour: 'numeric', 
         minute: '2-digit' 
       }),
-      status: 'delivered' as const,
+      status: msg.readAt ? 'read' as const : msg.deliveredAt ? 'delivered' as const : 'sent' as const,
     }));
     setMessages(transformedMessages);
   }, [apiMessages, currentUser.id]);
@@ -76,8 +80,28 @@ export default function ChatInterface({
   useEffect(() => {
     const socket = getSocket();
     
+    const handleConnect = () => {
+      setIsSocketConnected(true);
+      
+      const queue = getQueue();
+      queue.forEach(queuedMsg => {
+        if (queuedMsg.receiverId === friendId) {
+          socket.emit("send_message", {
+            receiverId: queuedMsg.receiverId,
+            content: queuedMsg.content,
+          });
+          removeFromQueue(queuedMsg.id);
+        }
+      });
+    };
+
+    const handleDisconnect = () => {
+      setIsSocketConnected(false);
+    };
+
     const handleNewMessage = (message: any) => {
       if (message.senderId === friendId) {
+        socket.emit("message_delivered", { messageId: message.id });
         refetch();
       }
     };
@@ -88,22 +112,59 @@ export default function ChatInterface({
       }
     };
 
+    const handleStatusUpdate = (data: { messageId: string; status: string }) => {
+      setMessages(prev => prev.map(msg => 
+        msg.id === data.messageId 
+          ? { ...msg, status: data.status as 'sent' | 'delivered' | 'read' }
+          : msg
+      ));
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
     socket.on("new_message", handleNewMessage);
     socket.on("message_sent", handleMessageSent);
+    socket.on("message_status_update", handleStatusUpdate);
+
+    setIsSocketConnected(socket.connected);
 
     return () => {
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
       socket.off("new_message", handleNewMessage);
       socket.off("message_sent", handleMessageSent);
+      socket.off("message_status_update", handleStatusUpdate);
     };
   }, [friendId, refetch]);
 
   const handleSend = () => {
     if (newMessage.trim()) {
       const socket = getSocket();
-      socket.emit("send_message", {
-        receiverId: friendId,
-        content: newMessage,
-      });
+      
+      if (isSocketConnected) {
+        socket.emit("send_message", {
+          receiverId: friendId,
+          content: newMessage,
+        });
+      } else {
+        addToQueue(friendId, newMessage);
+        
+        const tempMessage: Message = {
+          id: `temp_${Date.now()}`,
+          content: newMessage,
+          isSent: true,
+          isEphemeral: false,
+          isRead: false,
+          timestamp: new Date().toLocaleTimeString('en-US', { 
+            hour: 'numeric', 
+            minute: '2-digit' 
+          }),
+          status: 'sent',
+          senderId: currentUser.id,
+        };
+        setMessages(prev => [tempMessage, ...prev]);
+      }
+      
       setNewMessage("");
     }
   };

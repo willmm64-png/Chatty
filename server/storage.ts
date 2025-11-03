@@ -21,6 +21,7 @@ export interface IStorage {
   getConversationMessages(userId: string, friendId: string): Promise<Message[]>;
   createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message>;
   markMessageAsRead(messageId: string): Promise<void>;
+  markMessageAsDelivered(messageId: string): Promise<void>;
   deleteOldMessages(): Promise<void>;
   
   // Block operations
@@ -190,6 +191,16 @@ export class DbStorage implements IStorage {
       .update(messages)
       .set({
         isRead: true,
+        readAt: new Date(),
+      })
+      .where(eq(messages.id, messageId));
+  }
+
+  async markMessageAsDelivered(messageId: string): Promise<void> {
+    await db
+      .update(messages)
+      .set({
+        deliveredAt: new Date(),
       })
       .where(eq(messages.id, messageId));
   }
