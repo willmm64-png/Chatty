@@ -228,7 +228,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Verify ownership - user must be the receiver
     const [message] = await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
     if (!message || message.receiverId !== user.id) {
-      console.log(`[SECURITY] User ${user.id} attempted to mark message ${messageId} as read without ownership`);
+      console.log(`[SECURITY] Unauthorized read receipt attempt via REST API`);
       return res.status(403).json({ error: "Forbidden" });
     }
     
@@ -250,6 +250,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     const userId = user.id;
+    const sessionId = socket.request.sessionID;
     socket.join(`user:${userId}`);
 
     socket.on("send_message", async (data: {
@@ -264,7 +265,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       userMessageTimestamps.set(userId, recentMessages);
 
       if (recentMessages.length > MESSAGE_LIMIT) {
-        console.log(`[SECURITY] User ${userId} exceeded message rate limit (${recentMessages.length} messages in ${MESSAGE_WINDOW}ms)`);
+        console.log(`[SECURITY] Session ${sessionId.substring(0, 8)}... exceeded message rate limit`);
         socket.emit("error", { message: "Too many messages, please slow down" });
         return;
       }
@@ -294,7 +295,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Verify the user is the receiver of this message
       if (!message || message.receiverId !== userId) {
-        console.log(`[SECURITY] User ${userId} attempted to mark message ${data.messageId} as delivered without ownership`);
+        console.log(`[SECURITY] Unauthorized delivery receipt attempt (session: ${sessionId.substring(0, 8)}...)`);
         return;
       }
 
@@ -311,7 +312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Verify the user is the receiver of this message
       if (!message || message.receiverId !== userId) {
-        console.log(`[SECURITY] User ${userId} attempted to mark message ${data.messageId} as read without ownership`);
+        console.log(`[SECURITY] Unauthorized read receipt attempt (session: ${sessionId.substring(0, 8)}...)`);
         return;
       }
 
