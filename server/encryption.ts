@@ -1,3 +1,5 @@
+import { randomBytes } from 'crypto';
+
 export function encryptMessage(message: string, cipherKey: string): string {
   const keyBuffer = Buffer.from(cipherKey, 'base64');
   const messageBuffer = Buffer.from(message, 'utf8');
@@ -20,4 +22,30 @@ export function decryptMessage(encryptedMessage: string, cipherKey: string): str
   }
   
   return decrypted.toString('utf8');
+}
+
+export function generateEphemeralKey(): string {
+  return randomBytes(32).toString('base64');
+}
+
+export function encryptWithEphemeralKey(
+  message: string,
+  receiverCipherKey: string
+): { encryptedContent: string; encryptedKey: string } {
+  const ephemeralKey = generateEphemeralKey();
+  const encryptedContent = encryptMessage(message, ephemeralKey);
+  const encryptedKey = encryptMessage(ephemeralKey, receiverCipherKey);
+  
+  return { encryptedContent, encryptedKey };
+}
+
+export function decryptWithEphemeralKey(
+  encryptedContent: string,
+  encryptedKey: string,
+  receiverCipherKey: string
+): string {
+  const ephemeralKey = decryptMessage(encryptedKey, receiverCipherKey);
+  const decryptedMessage = decryptMessage(encryptedContent, ephemeralKey);
+  
+  return decryptedMessage;
 }

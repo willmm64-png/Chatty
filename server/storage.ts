@@ -19,7 +19,7 @@ export interface IStorage {
   
   // Message operations
   getConversationMessages(userId: string, friendId: string): Promise<Message[]>;
-  createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message>;
+  createMessage(senderId: string, receiverId: string, encryptedContent: string, encryptedKey: string): Promise<Message>;
   markMessageAsRead(messageId: string): Promise<void>;
   markMessageAsDelivered(messageId: string): Promise<void>;
   deleteOldMessages(): Promise<void>;
@@ -172,13 +172,14 @@ export class DbStorage implements IStorage {
     return msgs;
   }
 
-  async createMessage(senderId: string, receiverId: string, encryptedContent: string): Promise<Message> {
+  async createMessage(senderId: string, receiverId: string, encryptedContent: string, encryptedKey: string): Promise<Message> {
     const [message] = await db
       .insert(messages)
       .values({
         senderId,
         receiverId,
         encryptedContent,
+        encryptedKey,
         isEphemeral: true,
       })
       .returning();

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import { sessionMiddleware } from "./index";
 import { storage } from "./storage";
-import { encryptMessage, decryptMessage } from "./encryption";
+import { encryptWithEphemeralKey, decryptWithEphemeralKey } from "./encryption";
 import passport from "./auth";
 import type { User } from "@shared/schema";
 import { sanitizeUser } from "./utils";
@@ -210,12 +210,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     const messages = await storage.getConversationMessages(user.id, req.params.friendId);
     
-    const decryptedMessages = messages.map(msg => ({
-      ...msg,
-      content: msg.senderId === user.id 
-        ? decryptMessage(msg.encryptedContent, user.cipherKey)
-        : decryptMessage(msg.encryptedContent, friend.cipherKey),
-    }));
+    const decryptedMessages = messages.map(msg => {
+      const cipherKeyToUse = msg.receiverId === user.id ? user.cipherKey : friend.cipherKey;
+      return {
+        ...msg,
+        content: decryptWithEphemeralKey(msg.encryptedContent, msg.encryptedKey, cipherKeyToUse),
+      };
+    });
 
     res.json(decryptedMessages);
   });
@@ -274,8 +275,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isBlocked = await storage.isBlocked(userId, data.receiverId);
       if (isBlocked) return;
 
-      const encryptedContent = encryptMessage(data.content, user.cipherKey);
-      const message = await storage.createMessage(userId, data.receiverId, encryptedContent);
+      const { encryptedContent, encryptedKey } = encryptWithEphemeralKey(data.content, receiver.cipherKey);
+      const message = await storage.createMessage(userId, data.receiverId, encryptedContent, encryptedKey);
 
       io.to(`user:${data.receiverId}`).emit("new_message", {
         ...message,
