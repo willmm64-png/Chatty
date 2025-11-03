@@ -59,8 +59,11 @@ Preferred communication style: Simple, everyday language.
 - Automatic reconnection with exponential backoff
 
 **Message Encryption:**
-- Client-side XOR cipher encryption using user-specific cipher keys
-- Each user has a unique 32-byte base64-encoded cipher key
+- **Forward Secrecy**: Each message encrypted with unique ephemeral key (AES-256-GCM)
+- **Per-Message Keys**: Random 32-byte ephemeral key generated for every message
+- **Key Wrapping**: Ephemeral keys encrypted with receiver's master cipher key
+- **Authenticated Encryption**: AES-256-GCM provides encryption + authentication + tamper detection
+- Each user has a unique 32-byte base64-encoded master cipher key
 - Messages encrypted before transmission and decrypted on receipt
 - Ephemeral messaging with automatic deletion after 24 hours
 
@@ -73,9 +76,10 @@ Preferred communication style: Simple, everyday language.
 - WebSocket-based database connections via @neondatabase/serverless
 
 **Schema Design:**
-- **Users table**: Stores user profiles, authentication data (googleId, password hash), unique codes, and cipher keys
+- **Users table**: Stores user profiles, authentication data (googleId, password hash), unique codes, and master cipher keys
 - **Friendships table**: Many-to-many relationship tracking user connections with cascade deletion
-- **Messages table**: Stores encrypted message content, ephemeral flags, read status, and timestamps
+- **Messages table**: Stores encrypted message content, **encrypted ephemeral keys**, delivery/read timestamps, and ephemeral flags
+- **Blocked Users table**: Tracks user blocking relationships for privacy control
 
 **Data Access Pattern:**
 - Repository pattern via storage interface (IStorage)
@@ -86,10 +90,14 @@ Preferred communication style: Simple, everyday language.
 ### Security Measures
 
 **Encryption:**
-- End-to-end encryption using symmetric XOR cipher
-- Unique cipher keys per user (32-byte random keys)
-- Messages stored encrypted in database
-- Decryption only possible with sender's or receiver's cipher key
+- **End-to-end encryption** using AES-256-GCM authenticated encryption
+- **Forward Secrecy**: Unique ephemeral key per message ensures past messages remain secure even if master keys compromised
+- **Authenticated Encryption**: GCM mode provides both encryption and message authentication (tamper detection)
+- **IV Randomization**: Fresh 96-bit initialization vector for each encryption operation
+- **Key Wrapping**: Ephemeral keys encrypted with receiver's master cipher key
+- Master cipher keys per user (32-byte random keys)
+- Messages stored encrypted in database with encrypted ephemeral keys
+- Decryption requires both master key and encrypted ephemeral key
 
 **Authentication Security:**
 - Password hashing with bcrypt before storage
@@ -98,11 +106,24 @@ Preferred communication style: Simple, everyday language.
 - CSRF protection through same-origin policy
 
 **Privacy Features:**
-- 24-hour ephemeral messaging with automatic deletion
+- **24-hour ephemeral messaging** with automatic deletion
 - Messages remain viewable for 24 hours before auto-deletion
-- Minimal metadata collection
+- **Metadata Minimization**: Security logs use pseudonymous session IDs instead of user IDs
+- **Forward Secrecy**: Past messages unreadable even if master keys compromised
 - Automatic cleanup of messages older than 24 hours (runs every minute)
 - User blocking system to prevent unwanted communication
+
+**Rate Limiting & Security:**
+- **REST API Protection**: Signup (5/15min), Login (10/15min), Friend requests (10/15min), Messages (30/min)
+- **WebSocket Protection**: Per-user rate limiting (30 messages/60sec) persists across reconnections
+- **Ownership Verification**: Delivery and read receipts verified to prevent spoofing
+- **Security Audit Logging**: Failed ownership checks and rate limit violations logged with session IDs
+- **Delivery Receipts**: Sent/delivered/read status tracking with real-time updates
+
+**User Experience:**
+- **Offline Queue**: Messages saved locally when disconnected, auto-sent on reconnection
+- **Onboarding Tutorial**: 5-step welcome explaining unique codes, encryption, and privacy features
+- **Connection Status**: Visual indicator for online/offline state
 
 ## External Dependencies
 
