@@ -54,6 +54,7 @@ export default function ChatInterface({
     queryKey: ["/api/messages", friendId],
     queryFn: () => getMessages(friendId),
     enabled: !!friendId,
+    refetchInterval: 20000,
   });
 
   useEffect(() => {
