@@ -22,9 +22,10 @@ interface AccountPageProps {
   };
   onAddFriend?: (code: string) => void;
   onLogout?: () => void;
+  onNavigateToSettings?: () => void;
 }
 
-export default function AccountPage({ user, stats, onAddFriend, onLogout }: AccountPageProps) {
+export default function AccountPage({ user, stats, onAddFriend, onLogout, onNavigateToSettings }: AccountPageProps) {
   const { toast } = useToast();
 
   const logoutMutation = useMutation({
@@ -96,7 +97,11 @@ export default function AccountPage({ user, stats, onAddFriend, onLogout }: Acco
                 </div>
               </div>
 
-              <Button variant="outline" data-testid="button-settings">
+              <Button 
+                variant="outline" 
+                onClick={() => onNavigateToSettings?.()}
+                data-testid="button-settings"
+              >
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </Button>

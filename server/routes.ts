@@ -140,6 +140,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  app.delete("/api/account/delete", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      await storage.deleteUser(user.id);
+      req.logout(() => {
+        res.json({ success: true });
+      });
+    } catch (error) {
+      console.error("Delete account error:", error);
+      res.status(500).json({ error: "Failed to delete account" });
+    }
+  });
+
   app.get("/api/user", isAuthenticated, (req, res) => {
     res.json(sanitizeUser(req.user as User));
   });

@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { MessageCircle, Users, User, Globe } from "lucide-react";
+import { MessageCircle, Users, User, Globe, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import ChatLayout from "./ChatLayout";
 import FriendsPage from "./FriendsPage";
 import AccountPage from "./AccountPage";
+import SettingsPage from "./SettingsPage";
 import OnboardingTutorial from "./OnboardingTutorial";
 import { getFriends, getFriendSuggestions, addFriend, removeFriend, type User as UserType } from "@/lib/api";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
@@ -18,7 +19,7 @@ interface MainLayoutProps {
 }
 
 export default function MainLayout({ user, onLogout }: MainLayoutProps) {
-  const [activeTab, setActiveTab] = useState<'chat' | 'friends' | 'account'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'friends' | 'account' | 'settings'>('chat');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const { toast } = useToast();
 
@@ -185,6 +186,18 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
             <User className="w-5 h-5" />
             <span className="text-xs">Account</span>
           </Button>
+          <Button
+            variant="ghost"
+            className={cn(
+              "flex-1 flex-col gap-1 h-auto py-2",
+              activeTab === 'settings' && "text-primary"
+            )}
+            onClick={() => setActiveTab('settings')}
+            data-testid="nav-settings"
+          >
+            <Settings className="w-5 h-5" />
+            <span className="text-xs">Settings</span>
+          </Button>
         </div>
       </div>
 
@@ -219,6 +232,14 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
           >
             <User className="w-4 h-4 mr-2" />
             Account
+          </Button>
+          <Button
+            variant={activeTab === 'settings' ? 'default' : 'ghost'}
+            onClick={() => setActiveTab('settings')}
+            data-testid="nav-settings"
+          >
+            <Settings className="w-4 h-4 mr-2" />
+            Settings
           </Button>
         </div>
       </div>
@@ -270,7 +291,11 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
             stats={stats}
             onAddFriend={(code) => addFriendMutation.mutate(code)}
             onLogout={onLogout}
+            onNavigateToSettings={() => setActiveTab('settings')}
           />
+        )}
+        {activeTab === 'settings' && (
+          <SettingsPage onLogout={onLogout} />
         )}
       </div>
 

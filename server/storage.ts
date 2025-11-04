@@ -8,6 +8,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByUniqueCode(code: string): Promise<User | undefined>;
   createUser(data: { email: string; password?: string; name: string; uniqueCode: string; cipherKey: string }): Promise<User>;
+  deleteUser(userId: string): Promise<void>;
   
   // Friendship operations
   getFriends(userId: string): Promise<User[]>;
@@ -236,6 +237,31 @@ export class DbStorage implements IStorage {
   async getBlockedUserIds(userId: string): Promise<string[]> {
     const blocks = await db.select().from(blockedUsers).where(eq(blockedUsers.userId, userId));
     return blocks.map(b => b.blockedUserId);
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    await db.delete(messages).where(
+      or(
+        eq(messages.senderId, userId),
+        eq(messages.receiverId, userId)
+      )!
+    );
+    
+    await db.delete(friendships).where(
+      or(
+        eq(friendships.userId, userId),
+        eq(friendships.friendId, userId)
+      )!
+    );
+    
+    await db.delete(blockedUsers).where(
+      or(
+        eq(blockedUsers.userId, userId),
+        eq(blockedUsers.blockedUserId, userId)
+      )!
+    );
+    
+    await db.delete(users).where(eq(users.id, userId));
   }
 }
 
