@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   uniqueCode: varchar("unique_code", { length: 16 }).notNull().unique(),
   cipherKey: text("cipher_key").notNull(),
   chattyEmail: text("chatty_email").unique(),
+  agentMailInboxId: text("agentmail_inbox_id"),
   latitude: real("latitude"),
   longitude: real("longitude"),
   ipAddress: text("ip_address"),

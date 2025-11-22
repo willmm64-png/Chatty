@@ -14,6 +14,8 @@ import rateLimit from "express-rate-limit";
 import { db } from "./db";
 import { messages } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { createInbox, sendEmail as sendAgentEmail, getInboxMessages } from "./agentmail";
+import { z } from "zod";
 
 function isAuthenticated(req: any, res: any, next: any) {
   if (req.isAuthenticated()) {
@@ -60,6 +62,14 @@ const friendLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 10, // 10 friend requests per minute
   message: { error: "Too many friend requests, please slow down" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const emailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20, // 20 emails per hour
+  message: { error: "Too many emails sent, please try again later" },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -265,6 +275,141 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const user = req.user as User;
     await storage.unblockUser(user.id, req.params.userId);
     res.json({ success: true });
+  });
+
+  // Email routes
+  app.post("/api/email/consent", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      
+      const hasConsent = await storage.hasEmailConsent(user.id);
+      if (hasConsent) {
+        const chattyEmail = await storage.getUserChattyEmail(user.id);
+        return res.json({ success: true, chattyEmail, message: "Already consented" });
+      }
+
+      await storage.createEmailConsent(user.id);
+      
+      // Generate unique chatty.app email if not exists
+      let chattyEmail = await storage.getUserChattyEmail(user.id);
+      if (!chattyEmail) {
+        const username = user.uniqueCode.toLowerCase().replace(/-/g, '');
+        try {
+          const inbox = await createInbox(username);
+          chattyEmail = (inbox as any).email || `${username}@chatty.app`;
+          const inboxId = (inbox as any).inbox_id || (inbox as any).inboxId || username;
+          await storage.setChattyEmail(user.id, chattyEmail);
+          await storage.setAgentMailInboxId(user.id, inboxId);
+        } catch (error: any) {
+          // If inbox already exists, this is fine (idempotent)
+          if (error?.message?.includes("already exists") || error?.statusCode === 409) {
+            // Try to fetch existing inbox info if needed
+            console.log("Inbox already exists for user", user.id);
+          } else {
+            throw error;
+          }
+        }
+      }
+
+      res.json({ success: true, chattyEmail });
+    } catch (error) {
+      console.error("Email consent error:", error);
+      res.status(500).json({ error: "Failed to process consent" });
+    }
+  });
+
+  app.get("/api/email/consent", isAuthenticated, async (req, res) => {
+    const user = req.user as User;
+    const hasConsent = await storage.hasEmailConsent(user.id);
+    const chattyEmail = await storage.getUserChattyEmail(user.id);
+    res.json({ hasConsent, chattyEmail });
+  });
+
+  app.post("/api/email/send", isAuthenticated, emailLimiter, async (req, res) => {
+    try {
+      const user = req.user as User;
+      
+      // Validate request body with Zod
+      const schema = z.object({
+        to: z.string().email("Invalid recipient email"),
+        subject: z.string().min(1, "Subject is required").max(200, "Subject too long"),
+        body: z.string().min(1, "Body is required").max(50000, "Body too long"),
+      });
+
+      const result = schema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ error: result.error.errors[0].message });
+      }
+
+      const { to, subject, body } = result.data;
+
+      const hasConsent = await storage.hasEmailConsent(user.id);
+      if (!hasConsent) {
+        return res.status(403).json({ error: "Email consent required" });
+      }
+
+      let chattyEmail = await storage.getUserChattyEmail(user.id);
+      if (!chattyEmail) {
+        return res.status(400).json({ error: "No email address configured" });
+      }
+
+      // Find or create thread
+      let thread = await storage.findThreadByRecipientAndSubject(user.id, to, subject);
+      if (!thread) {
+        thread = await storage.createEmailThread(user.id, to, subject);
+      }
+
+      // Get inbox ID
+      const inboxId = await storage.getAgentMailInboxId(user.id);
+      if (!inboxId) {
+        return res.status(400).json({ error: "Email inbox not configured" });
+      }
+      
+      await sendAgentEmail(inboxId, to, subject, body);
+
+      // Store message
+      await storage.createEmailMessage(thread.id, chattyEmail, to, subject, body, true);
+      await storage.updateThreadLastMessage(thread.id);
+
+      res.json({ success: true, threadId: thread.id });
+    } catch (error) {
+      console.error("Email send error:", error);
+      res.status(500).json({ error: "Failed to send email" });
+    }
+  });
+
+  app.get("/api/email/threads", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      const hasConsent = await storage.hasEmailConsent(user.id);
+      
+      if (!hasConsent) {
+        return res.json({ threads: [], needsConsent: true });
+      }
+
+      const threads = await storage.getEmailThreads(user.id);
+      res.json({ threads, needsConsent: false });
+    } catch (error) {
+      console.error("Get threads error:", error);
+      res.status(500).json({ error: "Failed to get threads" });
+    }
+  });
+
+  app.get("/api/email/threads/:threadId", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      const thread = await storage.getEmailThread(req.params.threadId);
+      
+      if (!thread || thread.userId !== user.id) {
+        return res.status(404).json({ error: "Thread not found" });
+      }
+
+      const messages = await storage.getThreadMessages(thread.id);
+      res.json({ thread, messages });
+    } catch (error) {
+      console.error("Get thread messages error:", error);
+      res.status(500).json({ error: "Failed to get messages" });
+    }
   });
 
   // Message routes
