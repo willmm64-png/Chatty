@@ -9,6 +9,7 @@ export interface IStorage {
   getUserByUniqueCode(code: string): Promise<User | undefined>;
   createUser(data: { email: string; password?: string; name: string; uniqueCode: string; cipherKey: string }): Promise<User>;
   deleteUser(userId: string): Promise<void>;
+  updateUserLocation(userId: string, latitude: number, longitude: number, ipAddress?: string): Promise<void>;
   
   // Friendship operations
   getFriends(userId: string): Promise<User[]>;
@@ -262,6 +263,15 @@ export class DbStorage implements IStorage {
     );
     
     await db.delete(users).where(eq(users.id, userId));
+  }
+
+  async updateUserLocation(userId: string, latitude: number, longitude: number, ipAddress?: string): Promise<void> {
+    await db.update(users).set({
+      latitude,
+      longitude,
+      ipAddress: ipAddress || null,
+      lastLocationUpdate: new Date(),
+    }).where(eq(users.id, userId));
   }
 }
 

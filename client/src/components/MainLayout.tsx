@@ -11,6 +11,7 @@ import SettingsPage from "./SettingsPage";
 import OnboardingTutorial from "./OnboardingTutorial";
 import { getFriends, getFriendSuggestions, addFriend, removeFriend, type User as UserType } from "@/lib/api";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
+import { captureAndSendLocation } from "@/lib/geolocation";
 import { useToast } from "@/hooks/use-toast";
 
 interface MainLayoutProps {
@@ -29,6 +30,11 @@ export default function MainLayout({ user, onLogout }: MainLayoutProps) {
     if (!hasCompletedOnboarding) {
       setShowOnboarding(true);
     }
+  }, []);
+
+  // Capture geolocation on mount
+  useEffect(() => {
+    captureAndSendLocation();
   }, []);
 
   // Connect to WebSocket on mount

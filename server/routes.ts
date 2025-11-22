@@ -153,6 +153,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/location", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      const { latitude, longitude } = req.body;
+      
+      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+        return res.status(400).json({ error: "Invalid location data" });
+      }
+
+      const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || 
+                       req.socket.remoteAddress;
+      
+      await storage.updateUserLocation(user.id, latitude, longitude, ipAddress);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Location update error:", error);
+      res.status(500).json({ error: "Failed to update location" });
+    }
+  });
+
   app.get("/api/user", isAuthenticated, (req, res) => {
     res.json(sanitizeUser(req.user as User));
   });

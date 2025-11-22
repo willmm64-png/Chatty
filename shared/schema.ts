@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, boolean, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, boolean, integer, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -12,6 +12,10 @@ export const users = pgTable("users", {
   avatar: text("avatar"),
   uniqueCode: varchar("unique_code", { length: 16 }).notNull().unique(),
   cipherKey: text("cipher_key").notNull(),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  ipAddress: text("ip_address"),
+  lastLocationUpdate: timestamp("last_location_update"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
