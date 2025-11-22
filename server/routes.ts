@@ -4,7 +4,7 @@ import { Server as SocketIOServer } from "socket.io";
 import { sessionMiddleware } from "./index";
 import { storage } from "./storage";
 import { encryptWithEphemeralKey, decryptWithEphemeralKey } from "./encryption";
-import { isInRestrictedCountry } from "./geolocation";
+import { isInRestrictedCountry, getRestrictedCountry } from "./geolocation";
 import passport from "./auth";
 import type { User } from "@shared/schema";
 import { sanitizeUser } from "./utils";
@@ -165,6 +165,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check if user is in restricted country
       if (isInRestrictedCountry(latitude, longitude)) {
+        const country = getRestrictedCountry(latitude, longitude);
+        const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || 
+                         req.socket.remoteAddress;
+        
+        await storage.recordAccessBlock(user.id, country || 'unknown', latitude, longitude, ipAddress);
+        
         req.logout(() => {
           res.status(403).json({ 
             error: "Access denied. You have breached section 10 of the Privacy Policy.",
@@ -185,11 +191,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/user", isAuthenticated, (req, res) => {
+  app.get("/api/user", isAuthenticated, async (req, res) => {
     const user = req.user as User;
     
     // Check if user is in restricted country
     if (user.latitude && user.longitude && isInRestrictedCountry(user.latitude, user.longitude)) {
+      const country = getRestrictedCountry(user.latitude, user.longitude);
+      await storage.recordAccessBlock(user.id, country || 'unknown', user.latitude, user.longitude, user.ipAddress || undefined);
+      
       req.logout(() => {
         res.status(403).json({ 
           error: "Access denied. You have breached section 10 of the Privacy Policy.",

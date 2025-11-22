@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, friendships, messages, blockedUsers, type User, type Friendship, type Message } from "@shared/schema";
+import { users, friendships, messages, blockedUsers, accessBlocks, type User, type Friendship, type Message, type AccessBlock } from "@shared/schema";
 import { eq, and, or, sql, desc, isNull, inArray, notInArray } from "drizzle-orm";
 
 export interface IStorage {
@@ -31,6 +31,9 @@ export interface IStorage {
   unblockUser(userId: string, blockedUserId: string): Promise<void>;
   isBlocked(userId: string, otherUserId: string): Promise<boolean>;
   getBlockedUserIds(userId: string): Promise<string[]>;
+  
+  // Access block operations
+  recordAccessBlock(userId: string, country: string, latitude?: number, longitude?: number, ipAddress?: string): Promise<AccessBlock>;
 }
 
 export class DbStorage implements IStorage {
@@ -264,6 +267,17 @@ export class DbStorage implements IStorage {
       ipAddress: ipAddress || null,
       lastLocationUpdate: new Date(),
     }).where(eq(users.id, userId));
+  }
+
+  async recordAccessBlock(userId: string, country: string, latitude?: number, longitude?: number, ipAddress?: string): Promise<AccessBlock> {
+    const [block] = await db.insert(accessBlocks).values({
+      userId,
+      country,
+      latitude: latitude || null,
+      longitude: longitude || null,
+      ipAddress: ipAddress || null,
+    }).returning();
+    return block;
   }
 }
 
