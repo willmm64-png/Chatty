@@ -1,4 +1,4 @@
-import { AgentMailClient } from 'agentmail';
+import { AgentMail } from 'agentmail';
 
 let connectionSettings: any;
 
@@ -32,20 +32,33 @@ async function getCredentials() {
 
 export async function getUncachableAgentMailClient() {
   const {apiKey} = await getCredentials();
-  return new AgentMailClient({
+  return new AgentMail({
+    baseUrl: "https://api.agentmail.to",
     apiKey: apiKey
   });
 }
 
 export async function createInbox(username: string) {
-  const client = await getUncachableAgentMailClient();
-  
-  const inbox = await client.inboxes.create({
-    username,
-    domain: "chatty.app"
-  });
-  
-  return inbox;
+  try {
+    const client = await getUncachableAgentMailClient();
+    
+    const inbox = await client.inboxes.create({
+      username,
+      domain: "chatty.app"
+    });
+    
+    console.log(`Successfully created inbox for ${username}:`, inbox);
+    return inbox;
+  } catch (error: any) {
+    console.error(`Failed to create inbox for ${username}:`, error);
+    console.error("Error details:", {
+      message: error?.message,
+      status: error?.status,
+      statusCode: error?.statusCode,
+      response: error?.response?.data
+    });
+    throw error;
+  }
 }
 
 export async function sendEmail(inboxId: string, to: string, subject: string, body: string) {

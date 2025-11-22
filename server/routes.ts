@@ -303,12 +303,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (error: any) {
           // If inbox already exists, this is fine (idempotent)
           if (error?.message?.includes("already exists") || error?.statusCode === 409) {
-            // Try to fetch existing inbox info if needed
             console.log("Inbox already exists for user", user.id);
+            // Use the username as fallback email
+            chattyEmail = `${username}@chatty.app`;
+            await storage.setChattyEmail(user.id, chattyEmail);
+            await storage.setAgentMailInboxId(user.id, username);
           } else {
+            console.error("AgentMail inbox creation error:", error);
             throw error;
           }
         }
+      }
+      
+      // Ensure chattyEmail exists before returning
+      if (!chattyEmail) {
+        throw new Error("Failed to generate chatty email address");
       }
 
       res.json({ success: true, chattyEmail });
