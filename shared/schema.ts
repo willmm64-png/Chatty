@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   avatar: text("avatar"),
   uniqueCode: varchar("unique_code", { length: 16 }).notNull().unique(),
   cipherKey: text("cipher_key").notNull(),
+  chattyEmail: text("chatty_email").unique(),
   latitude: real("latitude"),
   longitude: real("longitude"),
   ipAddress: text("ip_address"),
@@ -57,6 +58,34 @@ export const accessBlocks = pgTable("access_blocks", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const emailConsent = pgTable("email_consent", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  consentedAt: timestamp("consented_at").defaultNow().notNull(),
+});
+
+export const emailThreads = pgTable("email_threads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  recipientEmail: text("recipient_email").notNull(),
+  lastMessageAt: timestamp("last_message_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const emailMessages = pgTable("email_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull().references(() => emailThreads.id, { onDelete: "cascade" }),
+  agentMailId: text("agentmail_id"),
+  fromEmail: text("from_email").notNull(),
+  toEmail: text("to_email").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  isOutbound: boolean("is_outbound").notNull(),
+  status: text("status").default("sent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
@@ -87,3 +116,6 @@ export type Message = typeof messages.$inferSelect;
 export type InsertBlockedUser = z.infer<typeof insertBlockedUserSchema>;
 export type BlockedUser = typeof blockedUsers.$inferSelect;
 export type AccessBlock = typeof accessBlocks.$inferSelect;
+export type EmailConsent = typeof emailConsent.$inferSelect;
+export type EmailThread = typeof emailThreads.$inferSelect;
+export type EmailMessage = typeof emailMessages.$inferSelect;
