@@ -4,6 +4,7 @@ import { Server as SocketIOServer } from "socket.io";
 import { sessionMiddleware } from "./index";
 import { storage } from "./storage";
 import { encryptWithEphemeralKey, decryptWithEphemeralKey } from "./encryption";
+import { isInRestrictedCountry } from "./geolocation";
 import passport from "./auth";
 import type { User } from "@shared/schema";
 import { sanitizeUser } from "./utils";
@@ -162,6 +163,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid location data" });
       }
 
+      // Check if user is in restricted country
+      if (isInRestrictedCountry(latitude, longitude)) {
+        req.logout(() => {
+          res.status(403).json({ 
+            error: "Access denied. You have breached section 10 of the Privacy Policy.",
+            restricted: true
+          });
+        });
+        return;
+      }
+
       const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || 
                        req.socket.remoteAddress;
       
@@ -174,7 +186,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/user", isAuthenticated, (req, res) => {
-    res.json(sanitizeUser(req.user as User));
+    const user = req.user as User;
+    
+    // Check if user is in restricted country
+    if (user.latitude && user.longitude && isInRestrictedCountry(user.latitude, user.longitude)) {
+      req.logout(() => {
+        res.status(403).json({ 
+          error: "Access denied. You have breached section 10 of the Privacy Policy.",
+          restricted: true
+        });
+      });
+      return;
+    }
+    
+    res.json(sanitizeUser(user));
   });
 
   // Friend routes

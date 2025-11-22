@@ -10,12 +10,9 @@ export async function captureAndSendLocation(): Promise<void> {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         try {
-          await apiRequest('/api/location', {
-            method: 'POST',
-            body: JSON.stringify({
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-            }),
+          await apiRequest('POST', '/api/location', {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
           });
           console.debug('[Geolocation] Location captured and sent');
         } catch (error) {

@@ -56,17 +56,7 @@ export class DbStorage implements IStorage {
 
   async getFriends(userId: string): Promise<User[]> {
     const friends = await db
-      .select({
-        id: users.id,
-        googleId: users.googleId,
-        email: users.email,
-        password: users.password,
-        name: users.name,
-        avatar: users.avatar,
-        uniqueCode: users.uniqueCode,
-        cipherKey: users.cipherKey,
-        createdAt: users.createdAt,
-      })
+      .select()
       .from(friendships)
       .innerJoin(users, 
         or(
@@ -82,7 +72,9 @@ export class DbStorage implements IStorage {
       );
 
     const blockedIds = await this.getBlockedUserIds(userId);
-    return friends.filter((f: User) => f.id !== userId && !blockedIds.includes(f.id));
+    return friends
+      .map(f => f.users)
+      .filter((f: User) => f.id !== userId && !blockedIds.includes(f.id));
   }
 
   async getFriendship(userId: string, friendId: string): Promise<Friendship | undefined> {
