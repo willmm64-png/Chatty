@@ -14,7 +14,6 @@ import rateLimit from "express-rate-limit";
 import { db } from "./db";
 import { messages } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { createInbox, sendEmail as sendAgentEmail, getInboxMessages } from "./agentmail";
 import { z } from "zod";
 
 function isAuthenticated(req: any, res: any, next: any) {
@@ -277,7 +276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
-  // Email routes
+  // Email routes (simple in-memory system - no external service)
   app.post("/api/email/consent", isAuthenticated, async (req, res) => {
     try {
       const user = req.user as User;
@@ -285,42 +284,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const hasConsent = await storage.hasEmailConsent(user.id);
       if (hasConsent) {
         const chattyEmail = await storage.getUserChattyEmail(user.id);
-        return res.json({ success: true, chattyEmail, message: "Already consented" });
+        return res.json({ hasConsent: true, chattyEmail });
       }
 
       await storage.createEmailConsent(user.id);
-      
-      // Generate unique chatty.app email if not exists
-      let chattyEmail = await storage.getUserChattyEmail(user.id);
-      if (!chattyEmail) {
-        const username = user.uniqueCode.toLowerCase().replace(/-/g, '');
-        try {
-          const inbox = await createInbox(username);
-          chattyEmail = (inbox as any).email || `${username}@chatty.app`;
-          const inboxId = (inbox as any).inbox_id || (inbox as any).inboxId || username;
-          await storage.setChattyEmail(user.id, chattyEmail);
-          await storage.setAgentMailInboxId(user.id, inboxId);
-        } catch (error: any) {
-          // If inbox already exists, this is fine (idempotent)
-          if (error?.message?.includes("already exists") || error?.statusCode === 409) {
-            console.log("Inbox already exists for user", user.id);
-            // Use the username as fallback email
-            chattyEmail = `${username}@chatty.app`;
-            await storage.setChattyEmail(user.id, chattyEmail);
-            await storage.setAgentMailInboxId(user.id, username);
-          } else {
-            console.error("AgentMail inbox creation error:", error);
-            throw error;
-          }
-        }
-      }
-      
-      // Ensure chattyEmail exists before returning
-      if (!chattyEmail) {
-        throw new Error("Failed to generate chatty email address");
-      }
+      const username = user.uniqueCode.toLowerCase().replace(/-/g, '');
+      const chattyEmail = `${username}@chatty.app`;
+      await storage.setChattyEmail(user.id, chattyEmail);
 
-      res.json({ success: true, chattyEmail });
+      res.json({ hasConsent: true, chattyEmail });
     } catch (error) {
       console.error("Email consent error:", error);
       res.status(500).json({ error: "Failed to process consent" });
@@ -330,7 +302,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/email/consent", isAuthenticated, async (req, res) => {
     const user = req.user as User;
     const hasConsent = await storage.hasEmailConsent(user.id);
-    const chattyEmail = await storage.getUserChattyEmail(user.id);
+    const chattyEmail = hasConsent ? await storage.getUserChattyEmail(user.id) : undefined;
     res.json({ hasConsent, chattyEmail });
   });
 
@@ -338,7 +310,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const user = req.user as User;
       
-      // Validate request body with Zod
       const schema = z.object({
         to: z.string().email("Invalid recipient email"),
         subject: z.string().min(1, "Subject is required").max(200, "Subject too long"),
@@ -351,32 +322,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { to, subject, body } = result.data;
-
       const hasConsent = await storage.hasEmailConsent(user.id);
       if (!hasConsent) {
         return res.status(403).json({ error: "Email consent required" });
       }
 
-      let chattyEmail = await storage.getUserChattyEmail(user.id);
+      const chattyEmail = await storage.getUserChattyEmail(user.id);
       if (!chattyEmail) {
         return res.status(400).json({ error: "No email address configured" });
       }
 
-      // Find or create thread
       let thread = await storage.findThreadByRecipientAndSubject(user.id, to, subject);
       if (!thread) {
         thread = await storage.createEmailThread(user.id, to, subject);
       }
 
-      // Get inbox ID
-      const inboxId = await storage.getAgentMailInboxId(user.id);
-      if (!inboxId) {
-        return res.status(400).json({ error: "Email inbox not configured" });
-      }
-      
-      await sendAgentEmail(inboxId, to, subject, body);
-
-      // Store message
       await storage.createEmailMessage(thread.id, chattyEmail, to, subject, body, true);
       await storage.updateThreadLastMessage(thread.id);
 
@@ -393,11 +353,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const hasConsent = await storage.hasEmailConsent(user.id);
       
       if (!hasConsent) {
-        return res.json({ threads: [], needsConsent: true });
+        return res.json({ threads: [] });
       }
 
       const threads = await storage.getEmailThreads(user.id);
-      res.json({ threads, needsConsent: false });
+      res.json({ threads });
     } catch (error) {
       console.error("Get threads error:", error);
       res.status(500).json({ error: "Failed to get threads" });
