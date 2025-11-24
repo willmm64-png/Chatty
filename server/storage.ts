@@ -38,8 +38,6 @@ export interface IStorage {
   // Email operations
   getUserChattyEmail(userId: string): Promise<string | undefined>;
   setChattyEmail(userId: string, email: string): Promise<void>;
-  setAgentMailInboxId(userId: string, inboxId: string): Promise<void>;
-  getAgentMailInboxId(userId: string): Promise<string | undefined>;
   hasEmailConsent(userId: string): Promise<boolean>;
   createEmailConsent(userId: string): Promise<EmailConsent>;
   createEmailThread(userId: string, recipientEmail: string, subject: string): Promise<EmailThread>;
@@ -302,15 +300,6 @@ export class DbStorage implements IStorage {
 
   async setChattyEmail(userId: string, email: string): Promise<void> {
     await db.update(users).set({ chattyEmail: email }).where(eq(users.id, userId));
-  }
-
-  async setAgentMailInboxId(userId: string, inboxId: string): Promise<void> {
-    await db.update(users).set({ agentMailInboxId: inboxId }).where(eq(users.id, userId));
-  }
-
-  async getAgentMailInboxId(userId: string): Promise<string | undefined> {
-    const user = await this.getUser(userId);
-    return user?.agentMailInboxId || undefined;
   }
 
   async hasEmailConsent(userId: string): Promise<boolean> {
