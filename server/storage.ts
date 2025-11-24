@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, friendships, messages, blockedUsers, accessBlocks, emailConsent, emailThreads, emailMessages, type User, type Friendship, type Message, type AccessBlock, type EmailConsent, type EmailThread, type EmailMessage } from "@shared/schema";
+import { users, friendships, messages, blockedUsers, accessBlocks, type User, type Friendship, type Message, type AccessBlock } from "@shared/schema";
 import { eq, and, or, sql, desc, isNull, inArray, notInArray } from "drizzle-orm";
 
 export interface IStorage {
@@ -34,19 +34,6 @@ export interface IStorage {
   
   // Access block operations
   recordAccessBlock(userId: string, country: string, latitude?: number, longitude?: number, ipAddress?: string): Promise<AccessBlock>;
-  
-  // Email operations
-  getUserChattyEmail(userId: string): Promise<string | undefined>;
-  setChattyEmail(userId: string, email: string): Promise<void>;
-  hasEmailConsent(userId: string): Promise<boolean>;
-  createEmailConsent(userId: string): Promise<EmailConsent>;
-  createEmailThread(userId: string, recipientEmail: string, subject: string): Promise<EmailThread>;
-  getEmailThreads(userId: string): Promise<EmailThread[]>;
-  getEmailThread(threadId: string): Promise<EmailThread | undefined>;
-  updateThreadLastMessage(threadId: string): Promise<void>;
-  createEmailMessage(threadId: string, fromEmail: string, toEmail: string, subject: string, body: string, isOutbound: boolean, agentMailId?: string): Promise<EmailMessage>;
-  getThreadMessages(threadId: string): Promise<EmailMessage[]>;
-  findThreadByRecipientAndSubject(userId: string, recipientEmail: string, subject: string): Promise<EmailThread | undefined>;
 }
 
 export class DbStorage implements IStorage {
@@ -217,19 +204,10 @@ export class DbStorage implements IStorage {
   }
 
   async deleteOldMessages(): Promise<void> {
-    try {
-      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      await db
-        .delete(messages)
-        .where(sql`${messages.createdAt} < ${twentyFourHoursAgo}`);
-    } catch (error: any) {
-      // Silently ignore if database is disabled or unavailable
-      if (error?.message?.includes("disabled") || error?.message?.includes("unavailable")) {
-        console.log("[Database maintenance] Skipping message cleanup - database unavailable");
-      } else {
-        console.error("Error cleaning up old messages:", error?.message);
-      }
-    }
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await db
+      .delete(messages)
+      .where(sql`${messages.createdAt} < ${twentyFourHoursAgo}`);
   }
 
   async blockUser(userId: string, blockedUserId: string): Promise<void> {
@@ -300,98 +278,6 @@ export class DbStorage implements IStorage {
       ipAddress: ipAddress || null,
     }).returning();
     return block;
-  }
-
-  async getUserChattyEmail(userId: string): Promise<string | undefined> {
-    const user = await this.getUser(userId);
-    return user?.chattyEmail || undefined;
-  }
-
-  async setChattyEmail(userId: string, email: string): Promise<void> {
-    await db.update(users).set({ chattyEmail: email }).where(eq(users.id, userId));
-  }
-
-  async hasEmailConsent(userId: string): Promise<boolean> {
-    const [consent] = await db.select().from(emailConsent).where(eq(emailConsent.userId, userId)).limit(1);
-    return !!consent;
-  }
-
-  async createEmailConsent(userId: string): Promise<EmailConsent> {
-    const [consent] = await db.insert(emailConsent).values({ userId }).returning();
-    return consent;
-  }
-
-  async createEmailThread(userId: string, recipientEmail: string, subject: string): Promise<EmailThread> {
-    const [thread] = await db.insert(emailThreads).values({
-      userId,
-      recipientEmail,
-      subject,
-      lastMessageAt: new Date(),
-    }).returning();
-    return thread;
-  }
-
-  async getEmailThreads(userId: string): Promise<EmailThread[]> {
-    return await db.select()
-      .from(emailThreads)
-      .where(eq(emailThreads.userId, userId))
-      .orderBy(desc(emailThreads.lastMessageAt));
-  }
-
-  async getEmailThread(threadId: string): Promise<EmailThread | undefined> {
-    const [thread] = await db.select()
-      .from(emailThreads)
-      .where(eq(emailThreads.id, threadId))
-      .limit(1);
-    return thread;
-  }
-
-  async updateThreadLastMessage(threadId: string): Promise<void> {
-    await db.update(emailThreads)
-      .set({ lastMessageAt: new Date() })
-      .where(eq(emailThreads.id, threadId));
-  }
-
-  async createEmailMessage(
-    threadId: string,
-    fromEmail: string,
-    toEmail: string,
-    subject: string,
-    body: string,
-    isOutbound: boolean,
-    agentMailId?: string
-  ): Promise<EmailMessage> {
-    const [message] = await db.insert(emailMessages).values({
-      threadId,
-      fromEmail,
-      toEmail,
-      subject,
-      body,
-      isOutbound,
-      agentMailId: agentMailId || null,
-    }).returning();
-    return message;
-  }
-
-  async getThreadMessages(threadId: string): Promise<EmailMessage[]> {
-    return await db.select()
-      .from(emailMessages)
-      .where(eq(emailMessages.threadId, threadId))
-      .orderBy(emailMessages.createdAt);
-  }
-
-  async findThreadByRecipientAndSubject(userId: string, recipientEmail: string, subject: string): Promise<EmailThread | undefined> {
-    const [thread] = await db.select()
-      .from(emailThreads)
-      .where(
-        and(
-          eq(emailThreads.userId, userId),
-          eq(emailThreads.recipientEmail, recipientEmail),
-          eq(emailThreads.subject, subject)
-        )!
-      )
-      .limit(1);
-    return thread;
   }
 }
 

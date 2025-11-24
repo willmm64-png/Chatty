@@ -14,7 +14,6 @@ import rateLimit from "express-rate-limit";
 import { db } from "./db";
 import { messages } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 
 function isAuthenticated(req: any, res: any, next: any) {
   if (req.isAuthenticated()) {
@@ -61,14 +60,6 @@ const friendLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 10, // 10 friend requests per minute
   message: { error: "Too many friend requests, please slow down" },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const emailLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 20, // 20 emails per hour
-  message: { error: "Too many emails sent, please try again later" },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -276,111 +267,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
-  // Email routes (simple in-memory system - no external service)
-  app.post("/api/email/consent", isAuthenticated, async (req, res) => {
-    try {
-      const user = req.user as User;
-      
-      const hasConsent = await storage.hasEmailConsent(user.id);
-      if (hasConsent) {
-        const chattyEmail = await storage.getUserChattyEmail(user.id);
-        return res.json({ hasConsent: true, chattyEmail });
-      }
-
-      await storage.createEmailConsent(user.id);
-      const username = user.uniqueCode.toLowerCase().replace(/-/g, '');
-      const chattyEmail = `${username}@chatty.app`;
-      await storage.setChattyEmail(user.id, chattyEmail);
-
-      res.json({ hasConsent: true, chattyEmail });
-    } catch (error) {
-      console.error("Email consent error:", error);
-      res.status(500).json({ error: "Failed to process consent" });
-    }
-  });
-
-  app.get("/api/email/consent", isAuthenticated, async (req, res) => {
-    const user = req.user as User;
-    const hasConsent = await storage.hasEmailConsent(user.id);
-    const chattyEmail = hasConsent ? await storage.getUserChattyEmail(user.id) : undefined;
-    res.json({ hasConsent, chattyEmail });
-  });
-
-  app.post("/api/email/send", isAuthenticated, emailLimiter, async (req, res) => {
-    try {
-      const user = req.user as User;
-      
-      const schema = z.object({
-        to: z.string().email("Invalid recipient email"),
-        subject: z.string().min(1, "Subject is required").max(200, "Subject too long"),
-        body: z.string().min(1, "Body is required").max(50000, "Body too long"),
-      });
-
-      const result = schema.safeParse(req.body);
-      if (!result.success) {
-        return res.status(400).json({ error: result.error.errors[0].message });
-      }
-
-      const { to, subject, body } = result.data;
-      const hasConsent = await storage.hasEmailConsent(user.id);
-      if (!hasConsent) {
-        return res.status(403).json({ error: "Email consent required" });
-      }
-
-      const chattyEmail = await storage.getUserChattyEmail(user.id);
-      if (!chattyEmail) {
-        return res.status(400).json({ error: "No email address configured" });
-      }
-
-      let thread = await storage.findThreadByRecipientAndSubject(user.id, to, subject);
-      if (!thread) {
-        thread = await storage.createEmailThread(user.id, to, subject);
-      }
-
-      await storage.createEmailMessage(thread.id, chattyEmail, to, subject, body, true);
-      await storage.updateThreadLastMessage(thread.id);
-
-      res.json({ success: true, threadId: thread.id });
-    } catch (error) {
-      console.error("Email send error:", error);
-      res.status(500).json({ error: "Failed to send email" });
-    }
-  });
-
-  app.get("/api/email/threads", isAuthenticated, async (req, res) => {
-    try {
-      const user = req.user as User;
-      const hasConsent = await storage.hasEmailConsent(user.id);
-      
-      if (!hasConsent) {
-        return res.json({ threads: [] });
-      }
-
-      const threads = await storage.getEmailThreads(user.id);
-      res.json({ threads });
-    } catch (error) {
-      console.error("Get threads error:", error);
-      res.status(500).json({ error: "Failed to get threads" });
-    }
-  });
-
-  app.get("/api/email/threads/:threadId", isAuthenticated, async (req, res) => {
-    try {
-      const user = req.user as User;
-      const thread = await storage.getEmailThread(req.params.threadId);
-      
-      if (!thread || thread.userId !== user.id) {
-        return res.status(404).json({ error: "Thread not found" });
-      }
-
-      const messages = await storage.getThreadMessages(thread.id);
-      res.json({ thread, messages });
-    } catch (error) {
-      console.error("Get thread messages error:", error);
-      res.status(500).json({ error: "Failed to get messages" });
-    }
-  });
-
   // Message routes
   app.get("/api/messages/:friendId", isAuthenticated, async (req, res) => {
     const user = req.user as User;
@@ -512,11 +398,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Cleanup messages older than 24 hours periodically
   setInterval(async () => {
-    try {
-      await storage.deleteOldMessages();
-    } catch (error) {
-      // Silently skip if cleanup fails
-    }
+    await storage.deleteOldMessages();
   }, 60000); // Every minute
 
   return httpServer;
