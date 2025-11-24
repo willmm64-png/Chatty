@@ -217,10 +217,19 @@ export class DbStorage implements IStorage {
   }
 
   async deleteOldMessages(): Promise<void> {
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    await db
-      .delete(messages)
-      .where(sql`${messages.createdAt} < ${twentyFourHoursAgo}`);
+    try {
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await db
+        .delete(messages)
+        .where(sql`${messages.createdAt} < ${twentyFourHoursAgo}`);
+    } catch (error: any) {
+      // Silently ignore if database is disabled or unavailable
+      if (error?.message?.includes("disabled") || error?.message?.includes("unavailable")) {
+        console.log("[Database maintenance] Skipping message cleanup - database unavailable");
+      } else {
+        console.error("Error cleaning up old messages:", error?.message);
+      }
+    }
   }
 
   async blockUser(userId: string, blockedUserId: string): Promise<void> {

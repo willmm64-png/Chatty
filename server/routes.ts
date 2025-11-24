@@ -512,7 +512,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Cleanup messages older than 24 hours periodically
   setInterval(async () => {
-    await storage.deleteOldMessages();
+    try {
+      await storage.deleteOldMessages();
+    } catch (error) {
+      // Silently skip if cleanup fails
+    }
   }, 60000); // Every minute
 
   return httpServer;
